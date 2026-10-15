@@ -1,7 +1,6 @@
 """Tiny in-memory sliding-window rate limiter. Per-key (we key by client IP).
 
-In-memory by design: the backend is a single scale-to-zero container and
-GitHub is the store — no shared state to coordinate.
+In-memory by design: a single process with no shared state to coordinate.
 """
 
 from __future__ import annotations
@@ -9,6 +8,8 @@ from __future__ import annotations
 import threading
 import time
 from collections import deque
+
+from fastapi import HTTPException, Request
 
 
 class SlidingWindowRateLimiter:
@@ -40,3 +41,10 @@ class SlidingWindowRateLimiter:
     def reset(self) -> None:
         with self._lock:
             self._hits.clear()
+
+
+def write_rate_limit(request: Request) -> None:
+    """FastAPI dependency: per-IP budget for the expensive endpoint (/omr)."""
+    ip = request.client.host if request.client else "unknown"
+    if not request.app.state.write_limiter.allow(ip):
+        raise HTTPException(status_code=429, detail="Write rate limit exceeded; slow down.")

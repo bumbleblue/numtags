@@ -8,6 +8,6 @@ export default defineConfig({
 		port: Number(process.env.PORT) || 5173
 	},
 	test: {
-		include: ['src/**/*.test.ts', 'tests/**/*.test.ts']
+		include: ['src/**/*.test.ts', 'tests/**/*.test.ts', 'services/test/**/*.test.ts']
 	}
 });

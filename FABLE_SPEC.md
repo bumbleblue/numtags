@@ -196,7 +196,7 @@ interface Beat {
 
 - **Everything except OMR runs client-side and offline** — MusicXML/MIDI parsing, encoding, rendering, and the local library need no network.
 - **The OMR service** runs homr's fixed weights (compute cost, not per-token) on a **scale-to-zero container** (Cloud Run / Fly / Modal) — too heavy for the browser/Worker, near-free at hobby volume. It returns MusicXML, rejoining the offline path. No paid AI vision in v1; future paid-tier option in §14.
-- **The catalog service** (same backend) holds the **GitHub bot token** and commits edits/new tags to the repo with the editor's name — wiki-style, straight to the catalog branch — and serves history/revert plus the barbershoptags CORS proxy (§6.7). Reads work offline from the snapshot; **edits require connectivity** (a commit). Details: §6.8.
+- **The catalog service** holds the **GitHub bot token** and commits edits/new tags to the repo with the editor's name — wiki-style, straight to the catalog branch — and serves history/revert plus the barbershoptags CORS proxy (§6.7). It is only GitHub/barbershoptags API calls, so it runs as a **plain Cloudflare Worker** (`api.numtags.app`, Workers Free plan) — no container; it answers `POST /omr` with a 503 until a hosted OMR service exists. Reads work offline from the snapshot; **edits require connectivity** (a commit). Details: §6.8.
 
 ---
 
@@ -306,13 +306,13 @@ Not every tag arrives as a file or photo — many are simple enough to type, and
 The site offers an official API (`https://www.barbershoptags.com/dbpage.php?pg=api`): an HTTP GET returns **XML metadata** for a tag plus URLs to its media. It does **not** provide MusicXML — only GIF sheet music, sometimes MIDI, and per-part MP3 learning tracks. Use it only to **autofill metadata**, never as a notation source:
 - During import, let the user paste a barbershoptags.com URL or tag id; fetch the API and prefill title, arranger, key, lyrics, source_url, difficulty — cutting manual typing in the review form.
 - Then point the **image path** at the tag's GIF, or the **MIDI path** at its MIDI, for the actual notation.
-- Respect the site's terms/attribution (tags are CC0 translations; keep the source link). Verify field names against the doc URL above. Browser fetch needs a CORS proxy — and the GIF/MIDI binaries are cross-origin too, so fetch them through the same proxy rather than hotlinking. Route it through the backend that fronts homr.
+- Respect the site's terms/attribution (tags are CC0 translations; keep the source link). Verify field names against the doc URL above. Browser fetch needs a CORS proxy — and the GIF/MIDI binaries are cross-origin too, so fetch them through the same proxy rather than hotlinking. Route it through the catalog service (§5).
 
 ### 6.8 Collaborative catalog editing (Git-backed, wiki-style)
 The public catalog is a shared, editable corpus — not a frozen snapshot. Anyone can improve any tag; Git history makes every change **revertable**, the safety net that makes open editing safe.
 
 - **Edit surface = §6.5/§6.6.** "Edit" on a catalog Tag detail opens the same review/edit screen, preloaded with the tag. Fixing a wrong note, octave, lyric, or metadatum is the same act as authoring — one surface.
-- **Backend bot commits.** The client can't hold a write token, so the **catalog service** (same scale-to-zero backend as homr) commits on the editor's behalf, putting their typed **display name** in the commit (`Edit tag 7: Sleepytime (by Casey)`). No GitHub account needed.
+- **Backend bot commits.** The client can't hold a write token, so the **catalog service** (a Cloudflare Worker, §5) commits on the editor's behalf, putting their typed **display name** in the commit (`Edit tag 7: Sleepytime (by Casey)`). No GitHub account needed.
 - **Live, wiki-style.** Edits land on the catalog branch and go live on next sync — no review gate. History *is* the moderation system: anyone can view a tag's versions and **revert** to an earlier one (itself a tracked commit).
 - **Optimistic concurrency.** An edit carries the base file's blob SHA (GitHub's Contents API requires it). If someone committed first, the write is rejected and the app prompts "this tag changed — reload & re-apply." No silent clobber.
 - **Offline = read-only.** Reads come from the cached snapshot; **editing needs connectivity** (a commit). Offline edit-queueing is a later nicety (§14).

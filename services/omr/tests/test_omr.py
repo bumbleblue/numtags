@@ -17,7 +17,6 @@ from app.omr import gif_first_frame_to_png, sniff_kind
 def client() -> TestClient:
     settings = Settings(
         homr_cmd="definitely-not-a-real-binary-homr-xyz",
-        rate_limit_requests=10_000,
         rate_limit_write_requests=10_000,
     )
     return TestClient(create_app(settings))

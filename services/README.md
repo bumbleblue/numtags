@@ -1,78 +1,86 @@
 # numtags services
 
-**Status: scaffold — NOT deployed yet.** Runs locally and in Docker; no hosted instance exists.
+Two pieces, both optional for the app (it runs fully offline without them):
 
-One small FastAPI service (spec §5: the same scale-to-zero backend) hosting:
+| | What | Where it runs |
+|---|---|---|
+| **Catalog service** (this directory) | Catalog bot (§6.8) + barbershoptags CORS proxy (§6.7) | Cloudflare Worker `numtags-services` at `api.numtags.app`, deployed by CI |
+| **OMR** ([omr/](omr/)) | `POST /omr` — image/GIF/PDF → MusicXML via [homr](https://pypi.org/project/homr/) (§6.3) | Local only (FastAPI); the evaluation harness for homr |
+
+The catalog service is nothing but GitHub and barbershoptags.com API calls, so it's a
+plain Worker: no container, and it fits the **Workers Free plan** (100k requests/day,
+10 ms CPU and 50 subrequests per request). It answers `POST /omr` with a `503` whose
+detail tells the user to import MusicXML or MIDI instead.
+
+## Catalog service (Worker)
 
 | Area | Endpoints | Spec |
 |---|---|---|
-| **OMR** | `POST /omr` — image/GIF/PDF → MusicXML via the [homr](https://pypi.org/project/homr/) CLI | §6.3 |
 | **Catalog bot** | `GET/PUT/POST /catalog/tags…` — wiki-style edits committed to the GitHub catalog repo, history, revert | §6.8 |
 | **bbstags proxy** | `GET /proxy/bbstags`, `GET /proxy/media` — CORS proxy for barbershoptags.com metadata + media | §6.7 |
-| Health | `GET /healthz` | — |
+| OMR | `POST /omr` — always `503` (not hosted, §14) | §6.3 |
+| Health | `GET /healthz` — `{status, catalog_configured}` | — |
 
-Everything else in numtags is client-side and offline; this service exists only because
-OMR is too heavy for the browser and the GitHub write token can't live in the client.
+Code: `src/app.ts` (routing, CORS, rate limits), `src/catalog.ts`, `src/github.ts`,
+`src/proxy.ts`. Tests: `services/test/` (run with the app's `npm test`; type-checked by
+`npm run check`).
 
-## Run locally
+### Run locally
 
 ```sh
 cd services
-python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env          # fill in GITHUB_TOKEN / GITHUB_REPO
-set -a; . ./.env; set +a      # or use your favorite dotenv runner
-uvicorn app.main:app --reload --port 8000
+echo 'GITHUB_TOKEN=github_pat_…' > .dev.vars   # optional; catalog routes 503 without it
+npx wrangler dev                                # http://localhost:8787
 ```
 
-Interactive docs at `http://localhost:8000/docs`.
+Point the app at it with `PUBLIC_SERVICE_URL=http://localhost:8787` in the root `.env`.
 
-**OMR engine:** homr is *not* a Python dependency of this service — it's run as a
-subprocess via `HOMR_CMD` (default `uvx homr`, which needs [uv](https://docs.astral.sh/uv/)
-installed and downloads homr + model weights on first call). Without it, `POST /omr`
-returns a clean `503` with a JSON `detail`; everything else still works. Verify homr's
-and its weights' license before any public deploy (spec §14).
+### Configuration
 
-**Tests:**
+`wrangler.jsonc` vars: `GITHUB_REPO`, `CATALOG_BRANCH` (default `main`), `CATALOG_PATH`
+(default `data/tags`), `ALLOWED_ORIGINS` (comma-separated, CORS). Secret:
+`GITHUB_TOKEN` (`npx wrangler secret put GITHUB_TOKEN`, or the dashboard). Rate limits
+are Workers Rate Limiting bindings: reads 60/min, writes 10/min per client IP (per
+Cloudflare location — a loose abuse filter, not accounting).
 
-```sh
-pip install pytest
-python -m pytest tests/ -q
-```
+### The tag_id index
 
-Tests run fully offline (fake GitHub backend, no homr needed).
+A tag's `tag_id` lives in its frontmatter, so resolving `/catalog/tags/7` means knowing
+every file's id. Listing the catalog directory is one GitHub call and returns each
+file's **blob sha**; blobs are immutable, so an id learned for a sha never goes stale.
+Wrangler's build step (`scripts/build-index.ts`) bundles `{blob sha → tag_id}` for the
+checkout being deployed, so the Worker only reads files changed since its deploy (at
+most 30 per index rebuild — a cold rebuild of 300+ files would blow the Free plan's 50
+subrequests). CI redeploys the Worker whenever `data/tags/` changes, which keeps that
+set small.
 
-## Environment variables
+### Deploy
 
-See [.env.example](.env.example) — `GITHUB_TOKEN`, `GITHUB_REPO`, `CATALOG_BRANCH`
-(default `main`), `CATALOG_PATH` (default `data/tags`), `RATE_LIMIT_REQUESTS` /
-`RATE_LIMIT_WINDOW_SECONDS` / `RATE_LIMIT_WRITE_REQUESTS`, `HOMR_CMD`,
-`HOMR_TIMEOUT_SECONDS`, `ALLOWED_ORIGINS`.
+CI (`deploy-services` in `.github/workflows/deploy.yml`) runs `wrangler deploy` here on
+pushes to `main` that touch the Worker, `data/tags/`, or the dependencies.
 
 ## Security model (spec §14 decisions)
 
 - **Bot token scope:** a fine-grained GitHub PAT on a dedicated bot account with
   **Contents: read & write on the catalog repo only**. Nothing else — no admin, no
   workflows, no other repos.
-- **The token never reaches the client.** It exists only as a server env var; GitHub
+- **The token never reaches the client.** It exists only as a Worker secret; GitHub
   error responses are re-phrased server-side, never forwarded. The SvelteKit app talks
   to this service, never to GitHub directly for writes.
 - **Commit target:** default is **direct to `main`** (wiki-style, edits go live on next
   sync; Git history + one-tap revert is the moderation system, per §6.8). Set
-  `CATALOG_BRANCH=catalog` (or anything) to commit to a separate branch instead — no
-  code change needed.
+  `CATALOG_BRANCH` to commit to a separate branch instead — no code change needed.
 - **`tag_id` assignment on Publish:** server-side — next id = max(existing) + 1, unless
   the client proposes a free one (`proposed_tag_id`); a taken id is a `409`.
-- **Abuse defenses (cheap, per §6.8/§14):** per-IP sliding-window rate limits (separate
-  read/write budgets), pre-commit sanity checks (< 64KB, YAML frontmatter parses,
-  non-empty body → `422`), optimistic concurrency on the blob SHA (`409` on stale),
-  and `/proxy/media` is host-locked to barbershoptags.com (no open proxy).
+- **Abuse defenses (cheap, per §6.8/§14):** per-IP rate limits (separate read/write
+  budgets), pre-commit sanity checks (< 64KB, YAML frontmatter parses, non-empty body →
+  `422`), optimistic concurrency on the blob SHA (`409` on stale), and `/proxy/media` is
+  host-locked to barbershoptags.com, re-checked on every redirect (no open proxy).
 
 ## API quick reference
 
 | Method & path | Body | Returns |
 |---|---|---|
-| `POST /omr` (multipart `file`: png/jpg/gif/pdf) | — | MusicXML (`application/vnd.recordare.musicxml+xml`), `X-Confidence` header when homr reports one, `X-Pdf-Pages` for PDFs (first page only is processed). `503` if homr missing. |
 | `GET /catalog/tags` | — | `[{name, path, sha}]` |
 | `GET /catalog/tags/{tag_id}` | — | `{tag_id, path, sha, content, ref}` — without `?ref=`, `sha` is the `base_sha` for edits |
 | `GET /catalog/tags/{tag_id}?ref={commit_sha}` | — | the version at that commit; its `sha` is a historical blob sha, **not** a valid `base_sha` · `422` malformed ref |
@@ -83,25 +91,33 @@ See [.env.example](.env.example) — `GITHUB_TOKEN`, `GITHUB_REPO`, `CATALOG_BRA
 | `GET /catalog/recent` | — | `[{sha, date, message, editor, tag_id}]` — catalog-wide feed, newest first; `tag_id` is `null` for commits not made by the bot |
 | `GET /proxy/bbstags?…` | — | barbershoptags API XML (params passed through) |
 | `GET /proxy/media?url=…` | — | streamed GIF/MIDI/MP3 (barbershoptags.com hosts only) |
+| `POST /omr` | — | `503` (OMR runs locally only, see below) |
+
+Errors are `{"detail": "…"}` with a message safe to show the user.
 
 Commit messages: `Edit tag {id}: {title} (by {editor_name})`,
 `Add tag {id}: {title} (by {editor_name})`, `Revert tag {id} to {short_sha} (by {editor_name})`.
 
-## Pointing the SvelteKit app at this service
+## OMR (local only)
 
-Set `PUBLIC_SERVICE_URL` in the app's env (e.g. `.env`: `PUBLIC_SERVICE_URL=http://localhost:8000`)
-and add the app's origin to this service's `ALLOWED_ORIGINS`. The client builds requests as
-`${PUBLIC_SERVICE_URL}/omr`, `${PUBLIC_SERVICE_URL}/catalog/tags/7`, etc.
+`omr/` is a small FastAPI app serving `POST /omr` (multipart `file`: png/jpg/gif/pdf →
+MusicXML, `X-Confidence` header when homr reports one, `X-Pdf-Pages` for PDFs — first
+page only). It is the harness for converting tags with homr on your own machine:
 
-## Deploy notes (when the time comes — not done yet)
+```sh
+cd services/omr
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+HOMR_CMD=~/.local/bin/homr RATE_LIMIT_WRITE_REQUESTS=100000 uvicorn app.main:app --port 8000
+# then, from the repo root:
+npm run bbstags -- 24 --omr http://localhost:8000
+```
 
-Any scale-to-zero container host works; the service is stateless (in-memory caches only,
-GitHub is the store). Give it ≥ 2GB RAM and generous request timeouts (≥ 300s) for homr.
+homr is *not* a Python dependency — it's run as a subprocess via `HOMR_CMD` (default
+`uvx homr`, which downloads homr + model weights on first call). Without it, `POST /omr`
+returns a clean `503`. Settings: [omr/.env.example](omr/.env.example). Tests (offline, no
+homr needed): `pip install pytest httpx && python -m pytest tests/ -q`.
 
-- **Cloud Run:** `gcloud run deploy numtags-services --source services/ --memory 2Gi --timeout 600 --min-instances 0`; set env vars via `--set-env-vars`, the token via Secret Manager.
-- **Fly.io:** `fly launch` in `services/` (Dockerfile is picked up); `fly secrets set GITHUB_TOKEN=…`; `min_machines_running = 0` for scale-to-zero.
-- **Modal:** wrap the ASGI app with `@modal.asgi_app()`; nice fit if homr later wants a GPU.
-
-For production, bake homr into the image (`pip install homr`, `HOMR_CMD=homr`) instead of
-relying on `uvx`'s first-call download — model weights are large and cold starts are
-already the tax of scale-to-zero.
+Hosting OMR for the in-app "snap a photo" flow is still open (§14: homr is AGPL-3.0, and
+it needs ≥ 2GB RAM and long timeouts). `omr/Dockerfile` builds an image for any
+scale-to-zero container host if that day comes; the Worker could then forward `/omr` to it.

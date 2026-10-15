@@ -5,6 +5,4 @@ __pycache__
 .pytest_cache
 tests
 .env
-worker.mjs
-wrangler.jsonc
 README.md

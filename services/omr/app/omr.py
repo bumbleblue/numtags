@@ -18,8 +18,8 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
 
-from .catalog import write_rate_limit
 from .config import Settings
+from .ratelimit import write_rate_limit
 
 router = APIRouter(tags=["omr"])
 

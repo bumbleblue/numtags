@@ -11,7 +11,7 @@ numtags is a mobile-first web application designed specifically for barbershop s
 ## Features
 
 - **Search**: Search by ID, title, lyrics, or arranger
-- **Import & convert**: MusicXML (`.xml`/`.mxl`) and MIDI files convert entirely in the browser; photos/GIFs/PDFs convert through a self-hosted OMR service (see `services/`). Every conversion lands in a review screen — nothing is saved unseen
+- **Import & convert**: MusicXML (`.xml`/`.mxl`) and MIDI files convert entirely in the browser; photos/GIFs/PDFs convert through a self-hosted OMR service run locally (see `services/omr/`). Every conversion lands in a review screen — nothing is saved unseen
 - **Write your own**: type a tag in plain-ASCII shorthand with a live preview
 - **Your library**: imports and drafts live in a private on-device library (IndexedDB)
 - **Two layouts**: wrapped staff systems (like printed music) or one continuous scrolling line — toggle per tag, default in Settings
@@ -105,7 +105,7 @@ Builds with the Cloudflare adapter. The markdown catalog compiles to a bundled s
 
 ### Backend services (optional)
 
-`services/` contains a FastAPI scaffold for the two network features: image→MusicXML OMR (homr) and the Git-backed collaborative catalog (a bot commits edits with the editor's name; history + revert). The app runs fully without it — image import and Publish simply show as unavailable until `PUBLIC_SERVICE_URL` is configured. See [services/README.md](services/README.md).
+`services/` holds the two network features: the Git-backed collaborative catalog (a bot commits edits with the editor's name; history + revert), a Cloudflare Worker deployed to `api.numtags.app`, and image→MusicXML OMR (homr), a FastAPI app you run locally. The app runs fully without either — image import and Publish simply show as unavailable until `PUBLIC_SERVICE_URL` is configured. See [services/README.md](services/README.md).
 
 ## Project Structure
 
@@ -123,7 +123,7 @@ numtags/
 │   ├── routes/             # Library, tag pages, import, review, guide, settings
 │   ├── app.css
 │   └── app.html
-├── services/               # OMR + catalog bot service (FastAPI, not deployed)
+├── services/               # Catalog bot Worker (+ omr/: local homr OMR service)
 ├── static/                 # PWA assets
 ├── data/tags/              # The catalog (Markdown + YAML, canonical ASCII)
 └── package.json

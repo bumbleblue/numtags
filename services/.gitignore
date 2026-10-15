@@ -1,5 +1,4 @@
-.venv/
-__pycache__/
-*.pyc
-.env
-.pytest_cache/
+# Written by scripts/build-index.ts at build time
+src/catalog-index.generated.json
+.wrangler/
+.dev.vars

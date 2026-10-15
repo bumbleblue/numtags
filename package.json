@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p services",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "lint": "prettier --check . && eslint .",
     "format": "prettier --write .",
@@ -17,11 +17,10 @@
     "bbstags": "vite-node scripts/bbstags-to-numeric.ts"
   },
   "devDependencies": {
-    "@cloudflare/containers": "^0.3.7",
     "@sveltejs/adapter-cloudflare": "^7.2.3",
-    "@sveltejs/adapter-static": "^3.0.0",
     "@sveltejs/kit": "^2.20.0",
     "@sveltejs/vite-plugin-svelte": "^6.0.0",
+    "@types/js-yaml": "^4.0.9",
     "@typescript-eslint/eslint-plugin": "^6.0.0",
     "@typescript-eslint/parser": "^6.0.0",
     "autoprefixer": "^10.4.14",
@@ -30,6 +29,7 @@
     "eslint-plugin-svelte": "^2.46.0",
     "fake-indexeddb": "^6.2.5",
     "happy-dom": "^20.10.2",
+    "js-yaml": "^4.3.2",
     "postcss": "^8.4.24",
     "prettier": "^3.0.0",
     "prettier-plugin-svelte": "^3.2.0",
@@ -48,9 +48,7 @@
     "fuse.js": "^7.0.0",
     "gray-matter": "^4.0.3",
     "html-to-image": "^1.11.11",
-    "idb": "^8.0.0",
-    "marked": "^9.1.6",
-    "nord": "^0.2.1"
+    "idb": "^8.0.0"
   },
   "type": "module"
 }

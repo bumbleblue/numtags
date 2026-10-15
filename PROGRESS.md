@@ -1,7 +1,46 @@
 # numtags — build status
 
 Tracks the Fable rebuild against [FABLE_SPEC.md](FABLE_SPEC.md) §12 milestones.
-Last updated: 2026-09-12 (branch `main`).
+Last updated: 2026-10-15 (branch `claude/repo-infra-optimization-dbb8e5`).
+
+## Where we left off (session of 2026-10-15, infra cost: container → Worker)
+
+- **Why:** the bill was ~$12/mo for ~zero traffic — $5 Workers Paid (required
+  for Containers) + a `basic` container that never actually slept (≈ $6.35
+  memory + $0.69 disk for 730 h/month). The container shim forwarded *every*
+  request, scanner noise included, and each one reset `sleepAfter`.
+- **The catalog service is now a plain Worker** (`services/src/*.ts`, same
+  Worker name `numtags-services`, same `api.numtags.app` route, so the
+  `GITHUB_TOKEN` secret carries over). Same API and error shapes as the
+  FastAPI version; tests ported to vitest (`services/test/`, 44 tests) and
+  `npm run check` now also runs `tsc -p services`. Unknown paths 404 in the
+  Worker; `POST /omr` 503s with a "use MusicXML/MIDI" detail. Rate limits are
+  Workers Rate Limiting bindings (60 reads / 10 writes per min per IP).
+- **tag_id index without 335 reads:** wrangler's build step
+  (`services/scripts/build-index.ts`) bundles `{git blob sha → tag_id}`; the
+  Worker lists the directory (1 call) and only reads blobs it hasn't seen
+  (≤ 30 per rebuild — Free plan allows 50 subrequests/request). Verified
+  against live GitHub: resolving tag 1178 = 1 listing + 1 file read.
+- **Python is now OMR-only and local:** moved to `services/omr/` (catalog and
+  proxy code deleted). The homr harness command from 2026-09-12 becomes
+  `cd services/omr && … uvicorn app.main:app --port 8000` (recreate the venv
+  there; the old one lived in `services/.venv`).
+- **Home page prerendered** (`src/routes/+page.ts`): it SSR'd all 335 tags
+  (366 KB, 4–7 ms locally) on every hit — borderline for the Free plan's
+  10 ms CPU. Now a static asset; other routes render in ~1–2 ms.
+- **CI:** `deploy-services` only deploys when `services/` (minus `omr/`),
+  `data/tags/`, deps or the workflow changed. Removed unused deps (`nord`,
+  `marked`, `@sveltejs/adapter-static`, `@cloudflare/containers`).
+- **Eileen's to-dos after merging:** (1) watch the first `deploy-services`
+  run — the `v2` migration deletes the `CatalogService` Durable Object; if
+  Cloudflare refuses because a container application is still attached,
+  delete it under Workers & Pages → Containers and re-run the job; (2) check
+  `https://api.numtags.app/healthz` → `catalog_configured: true`; (3) delete
+  any leftover container application/images; (4) downgrade Workers Paid →
+  Free (only if nothing else on the account needs Paid); if a later deploy
+  then rejects the `ratelimits` bindings, drop that block — the code runs
+  without them. (5) Optional: move `GITHUB_TOKEN` to a PAT on a dedicated
+  bot account — catalog commits are currently authored as Eileen's account.
 
 ## Where we left off (session of 2026-09-12, OMR evaluation — local-only homr)
 

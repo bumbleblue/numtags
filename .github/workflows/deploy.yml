@@ -66,18 +66,39 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Redeploy only when the Worker or the catalog it bundles an index of
+      # (data/tags) changed. If the push's base can't be diffed (e.g. a force
+      # push), deploy anyway.
+      - name: Check for service changes
+        id: changes
+        run: |
+          base='${{ github.event.before }}'
+          if git cat-file -e "$base^{commit}" 2>/dev/null &&
+            git diff --quiet "$base" HEAD -- services ':(exclude)services/omr' data/tags \
+              package.json package-lock.json .github/workflows/deploy.yml; then
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "No service or catalog changes; skipping deploy."
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Setup Node.js
+        if: steps.changes.outputs.deploy == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'npm'
 
-      # Root install provides @cloudflare/containers for services/worker.mjs
+      # Root install provides wrangler, tsx (the index build step) and js-yaml
       - name: Install dependencies
+        if: steps.changes.outputs.deploy == 'true'
         run: npm ci
 
-      - name: Deploy catalog service (container)
+      - name: Deploy catalog service (Worker)
+        if: steps.changes.outputs.deploy == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
