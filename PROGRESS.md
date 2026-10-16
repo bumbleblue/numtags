@@ -137,6 +137,14 @@ lines with no hierarchy; the filled measure panels looked wrong.
   then rejects the `ratelimits` bindings, drop that block — the code runs
   without them. (5) Optional: move `GITHUB_TOKEN` to a PAT on a dedicated
   bot account — catalog commits are currently authored as Eileen's account.
+- **Follow-up (2026-10-16): CI had been red since 2026-09-13** — `npm ci`
+  failed on an npm-11-written lock (the npm-10 gotcha below, a third time),
+  so *nothing* deployed: api.numtags.app kept the old container shim, which
+  errors once the container is deleted. Lock regenerated with
+  `npx npm@10.9.2 install`. The workflow now also has a manual "Run
+  workflow" (Actions tab) that deploys both Workers unconditionally — the
+  service's change filter diffs against the previous push, so a failed run
+  could otherwise leave a service change undeployed.
 
 ## Where we left off (session of 2026-09-12, OMR evaluation — local-only homr)
 

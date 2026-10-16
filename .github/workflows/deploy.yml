@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Manual run from the Actions tab: deploys both Workers unconditionally
+  # (e.g. when an earlier run failed and the change filter would skip).
+  workflow_dispatch:
 
 jobs:
   test:
@@ -32,7 +35,7 @@ jobs:
 
   deploy:
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: production
@@ -62,7 +65,7 @@ jobs:
 
   deploy-services:
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -76,7 +79,7 @@ jobs:
         id: changes
         run: |
           base='${{ github.event.before }}'
-          if git cat-file -e "$base^{commit}" 2>/dev/null &&
+          if [ '${{ github.event_name }}' = push ] && git cat-file -e "$base^{commit}" 2>/dev/null &&
             git diff --quiet "$base" HEAD -- services ':(exclude)services/omr' data/tags \
               package.json package-lock.json .github/workflows/deploy.yml; then
             echo "deploy=false" >> "$GITHUB_OUTPUT"

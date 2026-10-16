@@ -2,3 +2,6 @@
 src/catalog-index.generated.json
 .wrangler/
 .dev.vars
+# Python bytecode (the local OMR service in omr/, or left over from the old layout)
+__pycache__/
+*.pyc
