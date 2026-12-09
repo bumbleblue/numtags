@@ -9,6 +9,7 @@
 		getCachedLocalTags,
 	} from '$lib/data';
 	import { isLocalId } from '$lib/library/db';
+	import { allTags } from '$lib/generated-tags';
 	import type { SearchResult } from '$lib/types';
 	import TagGrid from '$lib/components/TagGrid.svelte';
 	import SearchFiltersComponent from '$lib/components/SearchFilters.svelte';
@@ -59,8 +60,12 @@
 		});
 	});
 
+	const catalogSize = allTags.length;
+
 	const localResults = $derived(results.filter((r) => isLocalId(r.item.metadata.tag_id)));
 	const catalogResults = $derived(results.filter((r) => !isLocalId(r.item.metadata.tag_id)));
+
+	const anyUnchecked = $derived(catalogResults.some((r) => r.item.metadata.status === 'auto-generated'));
 
 	const hasFilters = $derived(
 		searchQuery.trim() !== '' || arranger !== '' || difficulty !== '' || selectedParts.length > 0,
@@ -84,90 +89,80 @@
 	<title>Library - numtags</title>
 </svelte:head>
 
-<div class="space-y-6">
-	<!-- Hero -->
-	<div class="text-center">
-		<h1 class="text-3xl sm:text-4xl font-bold text-ink mb-3">
-			Barbershop Tags in Numeric Notation
+<div class="space-y-8">
+	<header class="max-w-2xl">
+		<h1 class="text-2xl sm:text-3xl font-bold text-ink-bright tracking-[-0.02em]">
+			Barbershop tags, written in numbers
 		</h1>
-		<p class="text-lg text-ink-muted max-w-2xl mx-auto mb-5">
-			A growing collection of barbershop tags in numeric notation, perfect for learning and
-			teaching tags.
+		<p class="mt-2 text-ink-muted">
+			Each voice is a row of scale degrees, 1 being the root, so a tag reads the same in any key and
+			all four parts fit on a phone. There are {catalogSize} here, all from barbershoptags.com, and
+			anyone can fix a wrong note.
 		</p>
-		<a
-			href="/import"
-			class="btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] px-6 text-base"
-		>
-			<span class="text-xl leading-none" aria-hidden="true">+</span>
-			Import / Write a tag
-		</a>
-	</div>
+	</header>
 
-	<!-- Search + filters -->
-	<div class="card-bg rounded border p-4 sm:p-6">
-		<div class="space-y-4">
-			<input
-				type="search"
-				bind:value={searchQuery}
-				placeholder="Search by ID, title, lyrics, or arranger..."
-				class="search-input min-h-[44px]"
-				aria-label="Search tags"
-			/>
-			<SearchFiltersComponent {difficulties} {parts} bind:arranger bind:difficulty bind:selectedParts />
-		</div>
+	<div class="space-y-3">
+		<input
+			type="search"
+			bind:value={searchQuery}
+			placeholder="Title, lyrics, arranger or #"
+			class="search-input min-h-[44px]"
+			aria-label="Search tags"
+		/>
+		<SearchFiltersComponent {difficulties} {parts} bind:arranger bind:difficulty bind:selectedParts />
 	</div>
 
 	{#if libraryError}
-		<p class="text-sm text-note text-center">
-			Couldn't read your local library — showing the catalog only.
-		</p>
+		<p class="text-sm text-note">Couldn't open the tags saved on this device. Showing the catalog only.</p>
 	{/if}
 
 	<!-- Your tags (local imports & drafts) -->
 	<section class="space-y-4 border-t border-paper-2 pt-6">
-		<h2 class="text-xl sm:text-2xl font-semibold text-ink">Your tags</h2>
+		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+			<h2 class="text-xl font-semibold text-ink-bright">Your tags</h2>
+			<a href="/import" class="btn-primary text-sm min-h-[44px] inline-flex items-center">
+				Import or write a tag
+			</a>
+		</div>
 		{#if localResults.length > 0}
 			<TagGrid results={localResults} />
 		{:else if anyLocalAtAll}
-			<p class="text-sm text-ink-muted">None of your tags match the current search.</p>
+			<p class="text-sm text-ink-muted">None of your tags match the search.</p>
 		{:else}
-			<div class="card-bg rounded border border-dashed border-paper-3 p-6 text-center">
-				<p class="text-ink-muted mb-3">
-					Nothing of your own yet — import a file or write a tag from scratch. It stays private on
-					this device.
-				</p>
-				<a
-					href="/import"
-					class="btn-secondary inline-flex items-center justify-center min-h-[44px] px-5"
-				>
-					Import or write a tag
-				</a>
-			</div>
+			<p class="text-sm text-ink-muted max-w-prose">
+				Nothing of your own yet. Tags you import or write stay private on this device until you
+				publish them.
+			</p>
 		{/if}
 	</section>
 
 	<!-- Catalog -->
 	<section class="space-y-4 border-t border-paper-2 pt-6">
-		<div class="flex justify-between items-center">
-			<h2 class="text-xl sm:text-2xl font-semibold text-ink">
+		<div>
+			<h2 class="text-xl font-semibold text-ink-bright">
 				Catalog
-				<span class="text-base font-normal text-ink-muted ml-1">
-					{catalogResults.length} tag{catalogResults.length === 1 ? '' : 's'}
+				<span class="ml-1 text-base font-normal text-ink-muted tabular-nums">
+					{catalogResults.length}{catalogResults.length === catalogSize ? '' : ` of ${catalogSize}`}
 				</span>
 			</h2>
+			{#if anyUnchecked}
+				<p class="mt-1 text-sm text-ink-muted">
+					A <span class="id-chip unchecked text-xs">dashed</span> number means a script converted the
+					tag and nobody has checked it against the original yet.
+				</p>
+			{/if}
 		</div>
 
 		{#if catalogResults.length > 0}
 			<!-- Paged + lazy previews: the full catalog at once crashed iOS Safari (memory). -->
 			<TagGrid results={catalogResults} />
 		{:else if hasFilters}
-			<div class="text-center py-12">
-				<h3 class="text-xl font-medium text-ink mb-2">No tags match</h3>
-				<p class="text-ink-muted mb-4">Try different search terms, or start over.</p>
-				<button onclick={clearAll} class="btn-secondary min-h-[44px] px-5">Clear filters</button>
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-2 py-6">
+				<p class="text-ink">No tags match.</p>
+				<button onclick={clearAll} class="btn-secondary min-h-[44px]">Clear filters</button>
 			</div>
 		{:else}
-			<p class="text-ink-muted text-center py-8">The catalog is empty.</p>
+			<p class="text-ink-muted py-6">The catalog is empty.</p>
 		{/if}
 	</section>
 </div>

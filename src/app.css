@@ -42,9 +42,9 @@
      use utility classes (NotationRenderer, BeatCell) read these. */
   :root {
     --paper-0: #151515; /* page background (base00) */
-    --paper-1: #202020; /* cards / measure blocks (base01) */
-    --paper-2: #303030; /* raised / alternate measures (base02) */
-    --paper-3: #505050; /* box borders, structure (base03) */
+    --paper-1: #202020; /* surfaces: notation, cards (base01) */
+    --paper-2: #303030; /* rules inside surfaces (base02) */
+    --paper-3: #505050; /* input borders (base03) */
     --ink: #e0e0e0; /* primary text (base06) */
     --ink-bright: #f5f5f5; /* emphasis (base07) */
     --ink-muted: #b0b0b0; /* secondary text (base04) */
@@ -52,6 +52,15 @@
     --note-down: #c0a0b9; /* octave-down notes (base0E magenta, 60% toward ink) */
     --lyric: #f4bf75; /* lyric line (base0A yellow) */
     --error: #ac4142; /* errors (base08 red) */
+
+    /* Soft fills, tinted from the ink so they work on any surface:
+       --fill rests behind secondary buttons, --fill-hover answers a
+       pointer, --fill-on marks a pressed toggle or a selected option. */
+    --fill: color-mix(in oklch, var(--ink) 7%, transparent);
+    --fill-hover: color-mix(in oklch, var(--ink) 6%, transparent);
+    --fill-on: color-mix(in oklch, var(--ink) 11%, transparent);
+    /* a surface under the pointer: one small step up from paper-1 */
+    --paper-1-hover: color-mix(in oklch, var(--paper-1), var(--ink) 4%);
   }
 
   html {
@@ -66,41 +75,162 @@
 }
 
 @layer components {
+  /* ── The "Lanes" system ───────────────────────────────────────────────
+     Surfaces lift by fill, not by border. Lines are kept only where they
+     separate (header and footer rules, list rows) or mark an input's edge.
+     Three radii: rounded-sm 2px chips, rounded 6px controls, rounded-lg
+     10px surfaces. */
+
+  /* Inputs keep a visible edge: that line is an accessibility feature. */
   .search-input {
     @apply w-full px-4 py-3 border border-paper-3 rounded focus:outline-none focus:border-ink-muted focus:ring-0 bg-transparent text-ink placeholder-ink-muted;
   }
 
-  /* Image generation styling - force black text */
-  .image-generation,
-  .image-generation * {
-    color: #000000 !important;
-  }
-
+  /* The one filled accent per screen: that screen's primary action. */
   .btn-primary {
-    @apply bg-accent hover:bg-accent-hover text-paper-0 font-medium py-2 px-4 rounded transition-colors duration-200;
+    @apply bg-accent hover:bg-accent-hover text-paper-0 font-medium py-2 px-4 rounded transition-[background-color,transform] duration-150 ease-out active:scale-[0.97];
   }
 
+  /* Everything else that's a button with a label: a soft fill, no box. */
   .btn-secondary {
-    @apply bg-transparent border border-paper-3 hover:border-ink-muted text-ink font-medium py-2 px-4 rounded transition-colors duration-200;
+    @apply bg-[var(--fill)] hover:bg-[var(--fill-on)] text-ink font-medium py-2 px-4 rounded transition-[background-color,transform] duration-150 ease-out active:scale-[0.97];
   }
 
-  /* JD-style boxes: transparent fill, the 1px border does the work
-     (pair with the `border` utility in markup). */
-  .card-bg {
-    @apply bg-transparent border-paper-3;
+  .btn-primary:focus-visible,
+  .btn-secondary:focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-ink-muted;
   }
 
-  /* Text colors - all using Snow Storm for better readability */
-  .text-primary {
+  /* Ghost buttons in toolbars and toggle groups (icons, "A A A", part
+     names, part counts). At rest they're just the glyph; "on" is a soft
+     fill (pair with aria-pressed), never an inverted tile. */
+  .tool {
+    @apply inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded text-sm text-ink-muted transition-[color,background-color,transform] duration-150 ease-out hover:bg-[var(--fill-hover)] hover:text-ink active:scale-[0.97];
+    touch-action: manipulation;
+  }
+
+  .tool[aria-pressed='true'] {
+    @apply bg-[var(--fill-on)] text-ink-bright;
+  }
+
+  .tool:focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-ink-muted;
+  }
+
+  .tool:disabled {
+    @apply cursor-progress text-ink/30;
+  }
+
+  /* Text toggles (part counts, part names) sit on a soft track, so they
+     read as one control even at rest; icons in a toolbar don't need it.
+     Inner radius = 6px outer − 2px padding. */
+  .toggle-group {
+    @apply inline-flex flex-wrap gap-0.5 rounded bg-[var(--fill)] p-0.5;
+  }
+
+  .toggle-group > .tool {
+    @apply min-h-[40px] rounded-[4px];
+  }
+
+  .toggle-group > .tool[aria-pressed='true'] {
+    background-color: color-mix(in oklch, var(--ink) 16%, transparent);
+  }
+
+  /* A raised surface: the tag's notation, a card, a panel of controls.
+     NotationRenderer reads --notation-bg for its sticky labels and the
+     part-spotlight scrim, so a surface always says what colour it is.
+     (Notation inside gets pt-1: each staff keeps 1rem for bar numbers.) */
+  .surface {
+    --notation-bg: var(--paper-1);
+    @apply bg-paper-1 rounded-lg;
+  }
+
+  /* Edge to edge on phones (the tag page gives the music every pixel). */
+  .surface.bleed {
+    @apply -mx-4 rounded-none sm:mx-0 sm:rounded-lg;
+  }
+
+  /* A surface you can open or press: it lifts one step under the pointer. */
+  .surface-link {
+    @apply transition-[background-color] duration-150 ease-out;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .surface-link:hover:not(:disabled) {
+      --notation-bg: var(--paper-1-hover);
+      background-color: var(--paper-1-hover);
+    }
+  }
+
+  .surface-link:focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-ink-muted;
+  }
+
+  /* The tag number is a tag's identity: it leads every title (cards, the
+     tag page, the changes feed). A dashed edge means a script converted
+     the tag and nobody has checked it yet (status auto-generated). */
+  .id-chip {
+    @apply inline-flex shrink-0 items-center border border-paper-3 rounded-sm px-1.5 text-ink-muted font-normal leading-normal tabular-nums whitespace-nowrap;
+  }
+
+  .id-chip.unchecked {
+    @apply border-dashed;
+  }
+
+  /* Underlined tabs, the same treatment as the active nav item: the
+     filled accent box stays reserved for each screen's primary action. */
+  .tab-btn {
+    @apply px-3 min-h-[44px] text-sm text-ink-muted underline-offset-8 decoration-1 transition-colors;
+  }
+
+  .tab-btn:hover {
     @apply text-ink;
   }
 
-  .text-secondary {
-    @apply text-ink;
+  .tab-btn[aria-selected='true'] {
+    @apply text-ink-bright underline;
   }
 
-  .text-muted {
-    @apply text-ink-muted;
+  /* Long-form pages (about, guide, impressum): a reading column, not a
+     stack of boxes. Headings and spacing do the separating. */
+  .prose-page {
+    @apply max-w-[42rem] text-ink leading-relaxed;
+  }
+
+  .prose-page > * + * {
+    @apply mt-4;
+  }
+
+  .prose-page h1 {
+    @apply text-2xl sm:text-3xl font-bold leading-tight text-ink-bright tracking-[-0.02em];
+  }
+
+  .prose-page .lead {
+    @apply text-lg;
+  }
+
+  .prose-page h2 {
+    @apply mt-12 text-lg font-semibold text-ink-bright scroll-mt-6;
+  }
+
+  .prose-page h3 {
+    @apply mt-8 font-semibold text-ink-bright;
+  }
+
+  .prose-page a {
+    @apply underline underline-offset-2 hover:text-ink-bright;
+  }
+
+  .prose-page code {
+    @apply font-mono text-ink-bright bg-paper-1 rounded-sm px-1 whitespace-nowrap;
+  }
+
+  .prose-page pre {
+    @apply font-mono text-sm text-ink bg-paper-1 rounded-lg p-4 overflow-x-auto leading-relaxed;
+  }
+
+  .prose-page ul {
+    @apply list-disc pl-5 space-y-1;
   }
 
   /* Dropdown arrow */

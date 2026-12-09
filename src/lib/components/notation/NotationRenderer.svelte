@@ -30,8 +30,13 @@
 		/** Pre-parsed tag; takes precedence over `body` when given. */
 		parsed?: ParsedTag;
 		mode?: 'wrapped' | 'continuous';
-		/** Truncate each staff to N measures (card previews; lyrics hidden). */
-		maxMeasures?: number;
+		/**
+		 * `full` (default): the whole tag. `preview`: just its first line (the
+		 * first system of the first staff, always wrapped), voices only: no
+		 * lyrics, no bar numbers. Card previews use it, so they never clip a
+		 * line partway.
+		 */
+		variant?: 'full' | 'preview';
 		fontScale?: number;
 		/**
 		 * Beat-anchored lyric editing (§6.5/§6.6): when set, lyric rows render
@@ -53,13 +58,18 @@
 		playhead?: Playhead | null;
 		playingVoice?: number | null;
 		onplayvoice?: (voice: number) => void;
+		/**
+		 * The part the reader sings: its lane lights up across every system and
+		 * the other voices step back (lyrics stay). null = no spotlight.
+		 */
+		followVoice?: number | null;
 	}
 
 	let {
 		body,
 		parsed,
 		mode = 'wrapped',
-		maxMeasures,
+		variant = 'full',
 		fontScale = 1,
 		editableLyrics = false,
 		lyricCells,
@@ -67,10 +77,14 @@
 		playhead = null,
 		playingVoice = null,
 		onplayvoice,
+		followVoice = null,
 	}: Props = $props();
 
 	const tag: ParsedTag = $derived(parsed ?? parse(body ?? ''));
-	const showLyrics = $derived(maxMeasures === undefined);
+	const preview = $derived(variant === 'preview');
+	const showLyrics = $derived(!preview);
+	const layout = $derived(preview ? 'wrapped' : mode);
+	const staffs = $derived(preview ? tag.staffs.slice(0, 1) : tag.staffs);
 
 	/* ── Layout constants (px — must mirror the CSS vars below) ─────────── */
 	// Edit mode widens beat columns so syllables fit their inputs (inputs
@@ -78,9 +92,9 @@
 	const BEAT_PX = $derived(Math.round((editableLyrics ? 56 : 38) * fontScale));
 	// Voice-label column; wider when labels double as play buttons.
 	const LABEL_PX = $derived(Math.round((onplayvoice ? 42 : 26) * fontScale));
-	const MEASURE_EXTRA = 8; // measure block inline padding + border
-	const MEASURE_GAP = 2; // column-gap between blocks in a system
-	const FRAME_PAD = 16; // staff frame inline padding + border
+	const MEASURE_EXTRA = 4; // measure block inline padding
+	const MEASURE_GAP = 6; // column-gap between blocks: breaks the lanes, so it marks the measure
+	const FRAME_PAD = 8; // gap after the label column (6) + rounding slack
 
 	/* ── Container width (wrapped mode greedy-fit input) ────────────────── */
 	let container: HTMLDivElement | undefined = $state();
@@ -207,7 +221,7 @@
 		{/each}
 		{#each lyricSlices as row, li}
 			{#each row as syllable, ci}
-				<div class="lyric-cell" class:lyric-sep={li === 0}>
+				<div class="lyric-cell">
 					{#if editableLyrics}
 						<input
 							class="lyric-input"
@@ -253,19 +267,21 @@
 			{/if}
 		{/each}
 		{#each { length: lyricRowCount } as _, li}
-			<div class="label-cell lyric-row" class:lyric-sep={li === 0}></div>
+			<div class="label-cell lyric-row"></div>
 		{/each}
 	</div>
 {/snippet}
 
 <div
 	class="renderer font-mono"
+	class:preview
+	data-follow={followVoice ?? undefined}
 	bind:this={container}
-	style="--beat-w: {BEAT_PX}px; --label-w: {LABEL_PX}px; font-size: calc(1.05rem * {fontScale});"
+	style="--beat-w: {BEAT_PX}px; --label-w: {LABEL_PX}px; --follow: {followVoice ??
+		0}; font-size: calc(1.05rem * {fontScale});"
 >
-	{#each tag.staffs as staff, si}
-		{@const measures =
-			maxMeasures !== undefined ? staff.measures.slice(0, maxMeasures) : staff.measures}
+	{#each staffs as staff, si}
+		{@const measures = staff.measures}
 		{@const pickupLen = staff.pickup[0]?.length ?? 0}
 		{@const voiceCount = (measures[0] ?? staff.pickup).length}
 		{@const beatCounts = measures.map((m) => m[0]?.length ?? 1)}
@@ -278,9 +294,10 @@
 			: lyricRows.map((r) => padCells(r.pickup, pickupLen))}
 
 		{#if measures.length > 0 || pickupLen > 0}
-			{#if mode === 'wrapped'}
+			{#if layout === 'wrapped'}
+				{@const systems = fitSystems(beatCounts, pickupLen)}
 				<div class="staff-frame" class:staff-gap={si > 0}>
-					{#each fitSystems(beatCounts, pickupLen) as system, sysIdx}
+					{#each preview ? systems.slice(0, 1) : systems as system, sysIdx}
 						<div class="system">
 							{@render labelCol(voiceCount, rowCount, false)}
 							{#if sysIdx === 0 && pickupLen > 0}
@@ -332,34 +349,54 @@
 		   arithmetic and the CSS agree exactly. */
 		--row-h: 2.6em; /* room for octave dots above + tick/dot bands below */
 		--lyric-h: 1.5em;
+		/* Row geometry for lanes and the part spotlight: rows start 0.15rem
+		   below a measure's top (its padding) and are one --row-h each. */
+		--row-o: 0.15rem;
+		--follow-a: calc(var(--row-o) + var(--follow) * var(--row-h));
+		--follow-b: calc(var(--follow-a) + var(--row-h));
+		--voices-end: calc(var(--row-o) + 4 * var(--row-h));
+		--lane: color-mix(in oklch, var(--ink) 3.5%, transparent);
+		--lane-on: color-mix(in oklch, var(--ink) 8.5%, transparent);
+		/* the surface the notation sits on (the tag page sets it) */
+		--bg: var(--notation-bg, var(--paper-0));
 		color: var(--ink);
 		min-width: 0;
+		counter-reset: bar;
 	}
 
 	.staff-gap {
-		margin-top: 1.5rem;
+		margin-top: 2rem;
 	}
 
-	/* Frame around one staff (carries the old renderer's look) */
+	/* One staff. No frame of its own: the page's surface holds the tag.
+	   The top padding is room for the bar numbers, which would otherwise be
+	   clipped (the frame scrolls sideways, and that clips vertically too). */
 	.staff-frame {
-		background: var(--paper-0); /* darker than the measure blocks */
-		border: 1px solid var(--paper-3);
-		border-radius: 2px;
-		padding: 0.35rem;
+		padding-top: 1rem;
+	}
+
+	.preview .staff-frame {
+		padding-top: 0;
+	}
+
+	/* more specific than the wrapped rule below, so it beats overflow-x: auto */
+	.preview .staff-frame:not(.scroll) {
+		overflow: hidden; /* a lone oversize measure is cut, not scrolled */
 	}
 
 	/* ── Wrapped mode (§8.1) ───────────────────────────────────────────── */
 	.staff-frame:not(.scroll) {
 		display: flex;
 		flex-direction: column;
-		row-gap: 1.6rem; /* generous gap between systems */
+		row-gap: 2.1rem; /* generous gap between systems, room for bar numbers */
 		overflow-x: auto; /* safety net for a single oversize measure */
 	}
 
 	.system {
+		position: relative;
 		display: flex;
 		align-items: flex-start;
-		column-gap: 2px; /* = MEASURE_GAP */
+		column-gap: 6px; /* = MEASURE_GAP */
 	}
 
 	/* ── Continuous mode (§8.2) ────────────────────────────────────────── */
@@ -369,9 +406,10 @@
 	}
 
 	.strip {
+		position: relative;
 		display: inline-flex;
 		align-items: flex-start;
-		column-gap: 2px;
+		column-gap: 6px;
 		min-width: max-content; /* voices + lyrics locked as one block */
 	}
 
@@ -387,7 +425,7 @@
 		position: sticky;
 		left: 0;
 		z-index: 2;
-		background: var(--paper-0); /* covers content scrolling beneath */
+		background-color: var(--bg); /* covers content scrolling beneath */
 	}
 
 	/* NOTE: cells that size themselves with var(--row-h)/var(--lyric-h) must
@@ -464,20 +502,84 @@
 
 	/* ── Measure blocks: beats as grid columns, voices then lyrics as rows ─ */
 	.measure {
+		position: relative;
 		display: grid;
 		grid-template-columns: repeat(var(--cols), var(--beat-w));
-		background: var(--paper-1);
-		border-radius: 2px;
-		padding: 0.15rem 3px; /* inline padding ≈ MEASURE_EXTRA */
+		border-radius: 3px;
+		padding: var(--row-o) 2px; /* inline padding = MEASURE_EXTRA */
 		overflow: visible;
 		flex-shrink: 0;
+		counter-increment: bar;
 	}
 
-	/* Pickup floats on the frame background; its right border is barline 1 */
 	.measure.pickup {
-		background: transparent;
-		border-right: 1px solid var(--paper-3);
-		border-radius: 0;
+		counter-increment: none;
+	}
+
+	/* Lanes: a singer reads one row, so the structure runs with the voices.
+	   Tenor (row 0) and baritone (row 2) carry a faint band. It's drawn per
+	   measure, so the gap between measures breaks every lane: no barlines. */
+	.measure,
+	.labels {
+		background-image: linear-gradient(
+			to bottom,
+			transparent 0 var(--row-o),
+			var(--lane) var(--row-o) calc(var(--row-o) + var(--row-h)),
+			transparent calc(var(--row-o) + var(--row-h)) calc(var(--row-o) + 2 * var(--row-h)),
+			var(--lane) calc(var(--row-o) + 2 * var(--row-h)) calc(var(--row-o) + 3 * var(--row-h)),
+			transparent calc(var(--row-o) + 3 * var(--row-h))
+		);
+	}
+
+	/* Bar number above every full measure */
+	.measure:not(.pickup)::before {
+		content: counter(bar);
+		position: absolute;
+		left: 4px;
+		bottom: 100%;
+		padding-bottom: 0.35em;
+		font-size: 0.55em;
+		line-height: 1;
+		font-variant-numeric: tabular-nums;
+		color: color-mix(in oklch, var(--ink) 42%, transparent);
+	}
+
+	.preview .measure::before {
+		content: none;
+	}
+
+	/* ── Following a part: its lane lights up, the other voices step back ── */
+	.renderer[data-follow] .measure,
+	.renderer[data-follow] .labels {
+		background-image: linear-gradient(
+			to bottom,
+			transparent 0 var(--follow-a),
+			var(--lane-on) var(--follow-a) var(--follow-b),
+			transparent var(--follow-b)
+		);
+	}
+
+	/* A scrim in the surface colour over the other voices; lyrics stay. */
+	.renderer[data-follow] .system::after,
+	.renderer[data-follow] .strip::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		background-image: linear-gradient(
+			to bottom,
+			color-mix(in oklch, var(--bg) 68%, transparent) 0 var(--follow-a),
+			transparent var(--follow-a) var(--follow-b),
+			color-mix(in oklch, var(--bg) 68%, transparent) var(--follow-b) var(--voices-end),
+			transparent var(--voices-end)
+		);
+	}
+
+	.renderer[data-follow='0'] .labels > :nth-child(1) .label-text,
+	.renderer[data-follow='1'] .labels > :nth-child(2) .label-text,
+	.renderer[data-follow='2'] .labels > :nth-child(3) .label-text,
+	.renderer[data-follow='3'] .labels > :nth-child(4) .label-text {
+		color: var(--ink-bright);
 	}
 
 	/* ── Lyric cells ───────────────────────────────────────────────────────
@@ -502,10 +604,6 @@
 		color: var(--lyric);
 	}
 
-	/* Separator between the last voice row and the first lyric row */
-	.lyric-sep {
-		border-top: 1px solid color-mix(in srgb, var(--paper-3) 50%, transparent);
-	}
 
 	/* ── Lyric inputs (edit mode): same anchor + type as .lyric-text ────── */
 	.lyric-input {

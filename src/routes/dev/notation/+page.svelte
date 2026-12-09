@@ -104,9 +104,9 @@ My _ town, _ my _ town. _`;
 	</section>
 
 	<section class="space-y-3">
-		<h2 class="text-lg font-semibold text-ink-bright">Card preview (maxMeasures = 2)</h2>
+		<h2 class="text-lg font-semibold text-ink-bright">Card preview (variant = preview)</h2>
 		<div class="max-w-sm">
-			<NotationRenderer body={torture} mode="wrapped" maxMeasures={2} />
+			<NotationRenderer body={torture} variant="preview" />
 		</div>
 	</section>
 

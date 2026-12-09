@@ -59,7 +59,7 @@ async function request(url: string, init?: RequestInit): Promise<Response> {
 	try {
 		res = await fetch(url, init);
 	} catch {
-		throw new CatalogError("couldn't reach the catalog service — check your connection", 0);
+		throw new CatalogError("couldn't reach the catalog service; check your connection", 0);
 	}
 	if (!res.ok) throw new CatalogError(await detail(res), res.status);
 	return res;

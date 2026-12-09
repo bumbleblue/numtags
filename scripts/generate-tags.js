@@ -12,6 +12,7 @@ function parseTagFromMarkdown(content, slug) {
       tag_id: parseInt(data.tag_id),
       arranger: data.arranger,
       difficulty: data.difficulty,
+      ...(data.source_url ? { source_url: data.source_url } : {}),
       date_added: data.date_added,
       parts: parseInt(data.parts),
       lyrics: data.lyrics,

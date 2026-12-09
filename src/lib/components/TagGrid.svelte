@@ -35,14 +35,14 @@
 
 <!-- grid-cols-1 = minmax(0, 1fr): an oversize measure scrolls inside its card
      instead of stretching the single mobile column to the measure's width. -->
-<div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+<div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
 	{#each visible as result, i (result.item.metadata.tag_id)}
 		<TagCard tag={result.item} eager={i < eager} />
 	{/each}
 </div>
 
 {#if remaining > 0}
-	<div class="flex flex-col items-center gap-2 pt-2">
+	<div class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
 		<button onclick={() => extraPages++} class="btn-secondary min-h-[44px] px-6">
 			Show {Math.min(pageSize, remaining)} more
 		</button>

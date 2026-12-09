@@ -1,7 +1,93 @@
 # numtags — build status
 
 Tracks the Fable rebuild against [FABLE_SPEC.md](FABLE_SPEC.md) §12 milestones.
-Last updated: 2026-10-15 (branch `claude/repo-infra-optimization-dbb8e5`).
+Last updated: 2026-12-09 (branch `c/emil-prototype-cleanup-4ef7ae`).
+
+## Where we left off (2026-12-09, Lanes as the design system)
+
+- The Lanes surface became the app-wide language (Eileen: "change the way
+  the design system works"). Primitives in `app.css`, summarized in
+  CLAUDE.md: `.surface` / `.bleed` / `.surface-link`, `.tool`,
+  `.toggle-group`, soft-fill `.btn-secondary`; `.card-bg` and
+  `.notation-surface` are gone. Radius scale sm 2 / DEFAULT 6 / lg 10 (the
+  June "near-square everything" is now only for chips).
+- **Library cards** are surfaces that lift on hover; the preview is the
+  tag's first line exactly (`NotationRenderer variant="preview"`, which
+  replaced `maxMeasures`), sized from the first staff's voice count so
+  nothing shifts or clips mid-line, pinned to the card bottom so previews
+  line up across a row, and it spotlights the followed part.
+- Parts filter and "Follow a part" are `.toggle-group`s; the tag page,
+  import options, review panels, history items and status notes are
+  surfaces. Status notes keep their meaning in coloured text, not borders.
+
+## Decision: tag notation surface = "Lanes" (2026-12-09, from /proto/tag-surface)
+
+Picked by Eileen from five directions on the real tag page (worst-case
+content: Seasons, Close your eyes, Sleepy time, Maria, Aretha medley).
+Brief: the notation should read as one highlighted surface; too many thin
+lines with no hierarchy; the filled measure panels looked wrong.
+
+- **Surface:** the whole tag sits on one raised fill (`--paper-1`, #202020)
+  on the #151515 page, no border. Full-bleed on phones, 10px radius from
+  `sm` up. Lives in `.notation-surface` (app.css).
+- **Structure runs with the voices:** tenor and baritone rows carry a faint
+  lane (ink 3.5%); lanes are drawn per measure, so the 6px gap between
+  measures breaks every lane and the breaks mark the measures. No barlines,
+  no staff frame, no lyric rule.
+- **Bar numbers** above every measure (0.55em, ink 42%, tabular). The frame
+  gets 1rem top padding because it scrolls sideways, which also clips
+  anything drawn above it. Card previews (`maxMeasures`) skip the numbers.
+- **Follow a part:** picking a voice lights its lane (ink 8.5%) across every
+  system and scrims the other three voices with the surface colour; lyrics
+  stay. Persisted in settings (`followVoice`), since a baritone stays a
+  baritone from tag to tag.
+- **Geometry:** measures are 2px padding each side + 6px gap; same 10px per
+  boundary as before, so wrapping is unchanged. `MEASURE_EXTRA` 8→4,
+  `MEASURE_GAP` 2→6, `FRAME_PAD` 16→8 (frame has no inline padding now).
+- **Rail:** no box per button; groups split by space; "on" is a soft fill
+  instead of an inverted white tile.
+- **Rejected:** *Sheet* (barlines only; tidy but still all lines, and the
+  most conventional); *Tiles* (measure panels done properly; heaviest, and
+  crowded on phones); *Stand* (light paper; strongest separation but breaks
+  the dark brand and glares in a dark room); *Current* (frame + pickup
+  rule + lyric rule + 2px panel seams read as stripes).
+
+## Where we left off (session of 2026-12-09, design and copy cleanup)
+
+- **Goal:** strip the leftover generated-UI patterns before numtags goes in
+  a portfolio. The brand (Base16 palette, Quattro, square boxes) is unchanged.
+- **Structure:** no centered heroes, and every page shares the logo's left
+  edge. Long-form pages (about, guide, impressum) use `.prose-page`, a 42rem
+  reading column where headings do the separating instead of boxes. The tag
+  page lost its "Tag Information" box (the metadata is one lead-sheet line
+  under the title). The notation frame itself was redone afterwards; see
+  the "Lanes" decision above.
+- **Signature:** the tag number chip (`.id-chip`) leads every title on
+  cards, the tag page, the changes feed and history. A dashed chip means
+  status `auto-generated`. It replaced the orange "Auto-generated" badge and
+  the traffic-light difficulty chips, which said nothing when 330 of 335
+  tags were unchecked and 334 of 335 were "Easy". The catalog header
+  explains the dashed box once; the tag page says it in words, with a
+  "fix it" link to the editor.
+- **Cards** are one link (a stretched title link, no "View tag" button).
+  The meta line is `arr. X · B♭`, with parts only when there aren't four.
+  Lyrics use `text-lyric` wherever they appear, matching the notation.
+- **Guide** renders the §3.4 worked example with `NotationRenderer` next to
+  its ASCII, with a sticky contents column on desktop. **About** was
+  rewritten (no feature grid or FAQ accordion). Parts filter is a toggle
+  group; review tabs are underlined (`.tab-btn`) like the nav.
+- **Copy pass:** every rendered string lost its em dashes and stock
+  phrasing, including editor diagnoses (`diagnose.ts`, now spliced as
+  `Can't read "x": …` by `parse.ts`) and importer warnings. Tests pin some
+  phrases ("set the key in review", "scale degrees 1–7"), so those stayed.
+  "Not configured" now reads "isn't set up on this server" everywhere.
+- **Removed tag #2079** ("50 Shades of Grey", Eileen's call: unknown tag,
+  wrong tone, and it sorted first). `scripts/bbstags-to-numeric.ts` has an
+  `EXCLUDED_IDS` set so bulk runs don't bring it back.
+- **Bug fixed on the way:** `scripts/generate-tags.js` dropped
+  `source_url`, so catalog tag pages never linked to barbershoptags.com.
+- New `src/lib/format.ts` (key glyphs, arranger, dates, origin and host
+  labels). `OriginBadge` and `StatusBadge` were deleted.
 
 ## Where we left off (session of 2026-10-15, infra cost: container → Worker)
 

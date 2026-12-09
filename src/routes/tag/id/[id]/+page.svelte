@@ -10,10 +10,10 @@
 	import { settings, recallLayout, rememberLayout, type LayoutMode } from '$lib/settings.svelte';
 	import type { Tag } from '$lib/types';
 	import { parse } from '$lib/notation/parse';
+	import { VOICE_NAMES } from '$lib/notation/types';
 	import { player } from '$lib/audio/player.svelte';
 	import NotationRenderer from '$lib/components/notation/NotationRenderer.svelte';
-	import OriginBadge from '$lib/components/OriginBadge.svelte';
-	import StatusBadge from '$lib/components/StatusBadge.svelte';
+	import { arrangerName, dayLabel, hostLabel, keyLabel, originLabel } from '$lib/format';
 
 	const id = $derived(parseInt($page.params.id ?? '', 10));
 	const local = $derived(!isNaN(id) && isLocalId(id));
@@ -98,18 +98,21 @@
 		{ value: 1.15, label: 'Large', glyph: '1.15rem' },
 	];
 
-	function getDifficultyColor(difficulty: string) {
-		switch (difficulty) {
-			case 'Easy':
-				return 'border-success text-success';
-			case 'Medium':
-				return 'border-note text-note';
-			case 'Hard':
-				return 'border-danger text-danger';
-			default:
-				return 'border-paper-3 text-ink-muted';
-		}
-	}
+	const unchecked = $derived(tag?.metadata.status === 'auto-generated');
+
+	// What a lead sheet prints under its title: arranger, key, voicing.
+	const meta = $derived.by(() => {
+		if (!tag) return [];
+		const m = tag.metadata;
+		const arranger = arrangerName(m.arranger);
+		return [
+			local ? originLabel(m.origin) : null,
+			arranger ? `arr. ${arranger}` : 'Arranger unknown',
+			m.original_key && `Key of ${keyLabel(m.original_key)}`,
+			`${m.parts} part${m.parts === 1 ? '' : 's'}`,
+			m.difficulty,
+		].filter(Boolean);
+	});
 
 	const editHref = $derived(local ? `/review?local=${id}` : `/review?catalog=${id}`);
 
@@ -117,12 +120,12 @@
 		if (!tag || !notationEl) return;
 		isSharing = true;
 		try {
+			// The image is the surface itself, padding included; the phone
+			// layout's negative margins and the corner radius stay on screen.
 			const dataUrl = await toPng(notationEl, {
-				// page background — read live so palette swaps can't strand this hex
-				backgroundColor:
-					getComputedStyle(document.documentElement).getPropertyValue('--paper-0').trim() ||
-					'#151515',
+				backgroundColor: getComputedStyle(notationEl).backgroundColor,
 				pixelRatio: 2,
+				style: { margin: '0', borderRadius: '0' },
 			});
 			const link = document.createElement('a');
 			link.download = `${tag.metadata.title.replace(/\s+/g, '-')}.png`;
@@ -216,39 +219,61 @@
 </svelte:head>
 
 {#if isLoading}
-	<div class="flex flex-col items-center justify-center py-12 gap-3">
-		<div class="animate-spin rounded-full h-8 w-8 border-b-2 border-accent"></div>
-		<p class="text-sm text-ink-muted">Loading tag…</p>
-	</div>
+	<p class="py-12 text-sm text-ink-muted">Loading tag…</p>
 {:else if !tag}
-	<div class="text-center py-12">
-		<h1 class="text-2xl font-bold text-ink mb-2">This tag doesn't exist or was removed</h1>
-		<p class="text-ink-muted mb-6">It may have been deleted, or the link is wrong.</p>
-		<a href="/" class="btn-primary inline-flex items-center justify-center min-h-[44px] px-6">
-			Back to Library
-		</a>
+	<div class="max-w-4xl py-12">
+		<h1 class="text-2xl font-bold text-ink-bright">This tag doesn't exist</h1>
+		<p class="mt-2 text-ink-muted">It may have been removed, or the link is wrong.</p>
+		<a href="/" class="btn-primary mt-6 inline-flex items-center min-h-[44px]">Back to the library</a>
 	</div>
 {:else}
-	<div class="max-w-4xl mx-auto">
-		<!-- Title -->
-		<div class="text-center mb-6">
-			<h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-ink mb-2">
-				{tag.metadata.title}
+	<div class="max-w-4xl">
+		<header class="mb-6">
+			<h1
+				class="flex items-baseline gap-3 text-2xl sm:text-3xl font-bold leading-tight text-ink-bright tracking-[-0.02em]"
+			>
+				<span class="id-chip text-sm sm:text-base" class:unchecked>
+					{local ? 'yours' : `#${tag.metadata.tag_id}`}
+				</span>
+				<span class="min-w-0">{tag.metadata.title}</span>
 			</h1>
-			<p class="text-lg text-ink-muted">
-				{local ? 'Your tag' : `Tag #${tag.metadata.tag_id}`}
+			<p class="mt-2 text-ink-muted">
+				{#each meta as item, i (i)}{#if i > 0}{' · '}{/if}<span class="whitespace-nowrap">{item}</span>{/each}
 			</p>
-			{#if liveFromCatalog}
-				<p class="text-sm text-ink-muted mt-1">
-					Freshly published — live from the catalog; it joins the app's offline bundle on the
-					next sync.
+			{#if unchecked}
+				<p class="mt-1 text-sm text-warning">
+					A script converted this tag, and nobody has checked it yet. If a note sounds wrong,
+					<a href={editHref} class="underline underline-offset-2 hover:text-ink-bright">fix it</a>.
 				</p>
 			{/if}
+			{#if liveFromCatalog}
+				<p class="mt-1 text-sm text-ink-muted">
+					Just published, so this copy comes live from the catalog. It will work offline after
+					the site's next update.
+				</p>
+			{/if}
+		</header>
+
+		<!-- The part you sing: spotlit across the whole tag (remembered). -->
+		<div class="partbar" role="group" aria-label="Follow a part">
+			<span class="partbar-label">Follow a part</span>
+			<div class="toggle-group">
+				{#each VOICE_NAMES as name, i (name)}
+					<button
+						class="tool px-3"
+						aria-pressed={settings.followVoice === i}
+						onclick={() => (settings.followVoice = settings.followVoice === i ? null : i)}
+					>
+						{name}
+					</button>
+				{/each}
+			</div>
 		</div>
 
-		<!-- Notation with the action rail beside it (icons; below on mobile) -->
-		<div class="flex flex-col sm:flex-row sm:items-start gap-3 mb-6">
-			<div bind:this={notationEl} class="card-bg rounded border p-3 sm:p-5 flex-1 min-w-0">
+		<!-- The notation on its own raised surface, the action rail beside it
+		     (below on phones). -->
+		<div class="flex flex-col sm:flex-row sm:items-start gap-4">
+			<div bind:this={notationEl} class="surface bleed flex-1 min-w-0 px-3 pt-1 pb-6 sm:px-6 sm:pb-8">
 				<NotationRenderer
 					parsed={parsed ?? undefined}
 					mode={layout}
@@ -256,47 +281,48 @@
 					playhead={playingHere ? player.playhead : null}
 					{playingVoice}
 					onplayvoice={togglePlayVoice}
+					followVoice={settings.followVoice}
 				/>
 			</div>
 
-			<div class="flex sm:flex-col gap-2 justify-center" role="toolbar" aria-label="Tag actions">
+			<div class="rail" role="toolbar" aria-label="Tag actions">
 				<!-- playback first (§6.9): the full mix; voice labels solo -->
-				<button
-					onclick={togglePlayAll}
-					class="icon-btn"
-					aria-pressed={playingAll}
-					title={playingAll ? 'Stop' : 'Play all voices'}
-					aria-label={playingAll ? 'Stop playback' : 'Play all voices'}
-				>
-					{#if playingAll}{@render iconStop()}{:else}{@render iconPlay()}{/if}
-				</button>
-				<button
-					onclick={shareAsImage}
-					disabled={isSharing}
-					class="icon-btn {isSharing ? 'animate-pulse' : ''}"
-					title="Share as image"
-					aria-label="Download the notation as an image"
-				>
-					{@render iconImage()}
-				</button>
-				<button
-					onclick={shareUrl}
-					class="icon-btn"
-					title="Share link"
-					aria-label="Share or copy the link to this tag"
-				>
-					{@render iconLink()}
-				</button>
+				<div class="rail-group">
+					<button
+						onclick={togglePlayAll}
+						class="tool"
+						aria-pressed={playingAll}
+						title={playingAll ? 'Stop' : 'Play all voices'}
+						aria-label={playingAll ? 'Stop playback' : 'Play all voices'}
+					>
+						{#if playingAll}{@render iconStop()}{:else}<span class="play-nudge"
+								>{@render iconPlay()}</span
+							>{/if}
+					</button>
+					<button
+						onclick={shareAsImage}
+						disabled={isSharing}
+						class="tool"
+						title="Share as image"
+						aria-label="Download the notation as an image"
+					>
+						{@render iconImage()}
+					</button>
+					<button
+						onclick={shareUrl}
+						class="tool"
+						title="Share link"
+						aria-label="Share or copy the link to this tag"
+					>
+						{@render iconLink()}
+					</button>
+				</div>
 
 				<!-- view settings: layout (§8.3) · size · sharps-only -->
-				<div
-					class="flex sm:flex-col rounded border border-paper-3 overflow-hidden"
-					role="group"
-					aria-label="View settings"
-				>
+				<div class="rail-group" role="group" aria-label="Layout">
 					<button
 						onclick={() => setLayout('wrapped')}
-						class="icon-btn !border-0 !rounded-none"
+						class="tool"
 						aria-pressed={layout === 'wrapped'}
 						title="Wrapped systems"
 						aria-label="Wrapped layout"
@@ -305,20 +331,20 @@
 					</button>
 					<button
 						onclick={() => setLayout('continuous')}
-						class="icon-btn !border-0 !rounded-none"
+						class="tool"
 						aria-pressed={layout === 'continuous'}
 						title="Horizontal scroll"
 						aria-label="Scrolling layout"
 					>
 						{@render iconScroll()}
 					</button>
+				</div>
 
-					<div class="rail-divider" aria-hidden="true"></div>
-
+				<div class="rail-group" role="group" aria-label="Notation size">
 					{#each FONT_SIZES as size (size.value)}
 						<button
 							onclick={() => (settings.fontScale = size.value)}
-							class="icon-btn !border-0 !rounded-none"
+							class="tool"
 							aria-pressed={settings.fontScale === size.value}
 							title="{size.label} notation"
 							aria-label="{size.label} notation size"
@@ -326,14 +352,14 @@
 							<span class="font-bold" style="font-size: {size.glyph}">A</span>
 						</button>
 					{/each}
+				</div>
 
-					<div class="rail-divider" aria-hidden="true"></div>
-
+				<div class="rail-group">
 					<button
 						onclick={() => (settings.sharpsOnly = !settings.sharpsOnly)}
-						class="icon-btn !border-0 !rounded-none font-mono text-lg"
+						class="tool font-mono text-lg"
 						aria-pressed={settings.sharpsOnly}
-						title="Sharps only — show every accidental as a sharp (#4 instead of b5)"
+						title="Show every accidental as a sharp (♯4 instead of ♭5)"
 						aria-label="Show every accidental as a sharp"
 					>
 						#
@@ -342,106 +368,59 @@
 			</div>
 		</div>
 
-		<!-- Metadata -->
-		<div class="card-bg rounded border p-6">
-			<div class="flex justify-between items-start mb-6 gap-2">
-				<h2 class="text-2xl font-semibold text-ink">Tag Information</h2>
-				<div class="flex flex-col items-end gap-1.5">
-					<span
-						class="inline-flex items-center border rounded px-2 py-0.5 text-sm {getDifficultyColor(
-							tag.metadata.difficulty,
-						)}"
-					>
-						{tag.metadata.difficulty}
-					</span>
-					{#if local}
-						<OriginBadge origin={tag.metadata.origin ?? 'authored'} />
-					{/if}
-					<StatusBadge status={tag.metadata.status} />
-				</div>
-			</div>
-
-			<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-				<div>
-					<span class="text-sm font-medium text-ink-muted">Arranger:</span>
-					<span class="ml-2 text-ink">{tag.metadata.arranger}</span>
-				</div>
-				<div>
-					<span class="text-sm font-medium text-ink-muted">Date Added:</span>
-					<span class="ml-2 text-ink">
-						{new Date(tag.metadata.date_added).toLocaleDateString()}
-					</span>
-				</div>
-				<div>
-					<span class="text-sm font-medium text-ink-muted">Parts:</span>
-					<span class="ml-2 text-ink">
-						{tag.metadata.parts} part{tag.metadata.parts === 1 ? '' : 's'}
-					</span>
-				</div>
-				{#if tag.metadata.original_key}
-					<div>
-						<span class="text-sm font-medium text-ink-muted">Original Key:</span>
-						<span class="ml-2 text-ink font-mono">{tag.metadata.original_key}</span>
-					</div>
-				{/if}
-				{#if tag.metadata.source_url}
-					<div>
-						<span class="text-sm font-medium text-ink-muted">Source:</span>
-						<a
-							href={tag.metadata.source_url}
-							target="_blank"
-							rel="noopener"
-							class="ml-2 underline underline-offset-2 hover:text-ink-bright"
-						>
-							View Original
-						</a>
-					</div>
-				{/if}
-			</div>
-
+		<div class="mt-8 max-w-2xl space-y-5">
 			{#if tag.metadata.lyrics}
-				<div class="border border-paper-2 rounded p-4 mb-4">
-					<h3 class="text-sm font-medium text-ink-muted mb-2">Lyrics</h3>
-					<p class="text-ink italic">“{tag.metadata.lyrics}”</p>
-				</div>
+				<section>
+					<h2 class="text-sm text-ink-muted">Lyrics</h2>
+					<p class="mt-1 italic text-lyric">{tag.metadata.lyrics}</p>
+				</section>
 			{/if}
 
 			{#if tag.metadata.comments}
-				<div class="border border-paper-2 rounded p-4">
-					<h3 class="text-sm font-medium text-ink-muted mb-2">Notes</h3>
-					<p class="text-ink">{tag.metadata.comments}</p>
-				</div>
+				<section>
+					<h2 class="text-sm text-ink-muted">Notes</h2>
+					<p class="mt-1 text-ink">{tag.metadata.comments}</p>
+				</section>
 			{/if}
-		</div>
 
-		<!-- Rarer actions live below the tag information -->
-		<div class="flex justify-end gap-3 mt-4">
-			{#if local}
-				<button
-					onclick={handleDelete}
-					disabled={isDeleting}
-					class="min-h-[44px] px-5 rounded font-medium border border-danger text-danger hover:bg-danger hover:bg-opacity-10 transition-colors"
-				>
-					{isDeleting ? 'Deleting…' : 'Delete'}
-				</button>
-			{/if}
-			{#if !local}
-				<a
-					href="/tag/id/{id}/history"
-					class="btn-secondary min-h-[44px] inline-flex items-center px-5"
-				>
-					History
-				</a>
-			{/if}
-			<a href={editHref} class="btn-secondary min-h-[44px] inline-flex items-center px-5">Edit</a>
+			<p class="text-sm text-ink-muted">
+				Added {dayLabel(tag.metadata.date_added)}{#if tag.metadata.source_url}{' · '}<a
+						href={tag.metadata.source_url}
+						target="_blank"
+						rel="noopener"
+						class="underline underline-offset-2 hover:text-ink"
+						>original on {hostLabel(tag.metadata.source_url)}</a
+					>{/if}
+			</p>
+
+			<div class="flex flex-wrap gap-3">
+				<a href={editHref} class="btn-secondary min-h-[44px] inline-flex items-center px-5">Edit</a>
+				{#if !local}
+					<a
+						href="/tag/id/{id}/history"
+						class="btn-secondary min-h-[44px] inline-flex items-center px-5"
+					>
+						History
+					</a>
+				{/if}
+				{#if local}
+					<button
+						onclick={handleDelete}
+						disabled={isDeleting}
+						class="min-h-[44px] px-5 rounded font-medium border border-danger text-danger hover:bg-danger/10 transition-colors"
+					>
+						{isDeleting ? 'Deleting…' : 'Delete'}
+					</button>
+				{/if}
+			</div>
 		</div>
 
 		<!-- On to the next tag — the way back to the library is a search -->
-		<form class="max-w-md mx-auto mt-8" onsubmit={searchLibrary}>
+		<form class="mt-12 max-w-md" onsubmit={searchLibrary}>
 			<input
 				type="search"
 				bind:value={searchInput}
-				placeholder="Search library…"
+				placeholder="Search the library"
 				aria-label="Search library"
 				class="search-input min-h-[44px]"
 			/>
@@ -450,41 +429,54 @@
 {/if}
 
 <style>
-	.icon-btn {
-		width: 2.75rem; /* 44px touch target */
-		height: 2.75rem;
-		display: inline-flex;
+	.partbar {
+		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		justify-content: center;
-		flex-shrink: 0;
-		border: 1px solid var(--paper-3);
-		border-radius: 2px;
+		gap: 2px;
+		margin-bottom: 0.75rem;
+	}
+
+	.partbar-label {
+		display: none;
+		margin-right: 0.5rem;
+		font-size: 0.875rem;
 		color: var(--ink-muted);
-		transition:
-			color 0.15s,
-			background-color 0.15s;
 	}
 
-	.icon-btn:hover {
-		color: var(--ink);
-		background: var(--paper-1);
+	@media (min-width: 640px) {
+		.partbar-label {
+			display: inline;
+		}
 	}
 
-	.icon-btn:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
+	/* The rail: .tool buttons (app.css) in groups split by space, so the
+	   notation stays the brightest thing on the page. */
+	.rail {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 4px 16px;
 	}
 
-	.icon-btn[aria-pressed='true'] {
-		background: var(--ink);
-		color: var(--paper-0);
+	.rail-group {
+		display: flex;
+		gap: 2px;
 	}
 
-	/* 1px separator inside the view-settings group; works in both the
-	   vertical (sm+) and horizontal (mobile) rail orientations. */
-	.rail-divider {
-		flex: 0 0 1px;
-		align-self: stretch;
-		background: var(--paper-3);
+	@media (min-width: 640px) {
+		.rail,
+		.rail-group {
+			flex-direction: column;
+		}
+		.rail {
+			gap: 16px;
+		}
+	}
+
+	/* the play triangle's weight sits left of its box: nudge toward the point */
+	.play-nudge {
+		display: inline-flex;
+		margin-left: 2px;
 	}
 </style>

@@ -11,11 +11,17 @@ export interface Settings {
 	defaultLayout: LayoutMode;
 	fontScale: number; // 1 = default
 	sharpsOnly: boolean; // display every accidental as a sharp (UI only, §3 data unchanged)
+	followVoice: number | null; // the part the reader sings (0 = tenor … 3 = bass), spotlit on tag pages
 }
 
 const KEY = 'numtags-settings';
 
-const DEFAULTS: Settings = { defaultLayout: 'wrapped', fontScale: 1, sharpsOnly: false };
+const DEFAULTS: Settings = {
+	defaultLayout: 'wrapped',
+	fontScale: 1,
+	sharpsOnly: false,
+	followVoice: null,
+};
 
 function load(): Settings {
 	if (!browser) return { ...DEFAULTS };
@@ -50,6 +56,14 @@ class SettingsStore {
 	}
 	set sharpsOnly(v: boolean) {
 		this.#state.sharpsOnly = v;
+		this.#persist();
+	}
+
+	get followVoice() {
+		return this.#state.followVoice;
+	}
+	set followVoice(v: number | null) {
+		this.#state.followVoice = v;
 		this.#persist();
 	}
 

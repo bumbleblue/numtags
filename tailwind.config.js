@@ -2,11 +2,17 @@
 export default {
   content: ['./src/**/*.{html,js,svelte,ts}'],
   darkMode: 'class',
+  // Hover styles only where a real pointer can hover: no stuck hover
+  // states after a tap on phones.
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       borderRadius: {
-        // JD-style near-square boxes: `rounded` is a hair off square.
-        DEFAULT: '2px'
+        // Three radii (the "Lanes" system): chips stay near-square, controls
+        // (buttons, inputs, tools) are 6px, surfaces 10px.
+        sm: '2px',
+        DEFAULT: '6px',
+        lg: '10px'
       },
       fontFamily: {
         // One typeface for everything: Quattro is near-monospaced and
@@ -42,7 +48,8 @@ export default {
         warning: '#d28445', // base09
         note: '#f4bf75',    // base0A — hints, import notes, medium difficulty
         success: '#90a959', // base0B
-        info: '#aa759f'     // base0E — reserved, currently unused
+        info: '#aa759f',    // base0E — reserved, currently unused
+        lyric: '#f4bf75'    // base0A — lyrics wherever they appear (= --lyric)
       }
     }
   },

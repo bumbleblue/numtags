@@ -41,7 +41,7 @@ export function parseMIDI(data: Uint8Array): { score: ScoreModel; warnings: stri
 	const timeSignature = tsEvent
 		? { beats: tsEvent.timeSignature[0] || 4, beatType: tsEvent.timeSignature[1] || 4 }
 		: { beats: 4, beatType: 4 };
-	if (!tsEvent) warnings.push('No time signature in MIDI — assuming 4/4.');
+	if (!tsEvent) warnings.push('No time signature in the MIDI file, so assuming 4/4.');
 
 	const melodic = midi.tracks.filter((t) => t.notes.length > 0);
 	if (melodic.length === 0) throw new Error('MIDI file contains no notes');
@@ -86,7 +86,7 @@ export function parseMIDI(data: Uint8Array): { score: ScoreModel; warnings: stri
 		tonicPitchClass = inferMajorTonic(streams);
 		keyName = MAJOR_NAME_BY_PC[tonicPitchClass];
 		warnings.push(
-			`No key signature in MIDI — inferred ${keyName} major from pitch content; set the key in review.`
+			`No key signature in the MIDI file. Guessed ${keyName} major from the notes; set the key in review if that's wrong.`
 		);
 	}
 
@@ -157,8 +157,8 @@ function assignTracksToVoices(
 		);
 		warnings.push(
 			polyphonic
-				? 'Single polyphonic track split into 4 voices by pitch order — check voice assignment in review.'
-				: 'Single melodic track — assigned to tenor, other voices left empty; fix in review.'
+				? 'One track held every voice, so it was split into 4 voices by pitch order. Check which voice is which in review.'
+				: 'Single melodic track. It went to the tenor and the other voices are empty; fix them in review.'
 		);
 		return splitByPitchOrder(trackNotes[0], 4);
 	}
@@ -166,7 +166,7 @@ function assignTracksToVoices(
 	if (n >= 4) {
 		let indices = trackNotes.map((_, i) => i);
 		if (n > 4) {
-			warnings.push(`MIDI has ${n} melodic tracks — using the 4 busiest; check in review.`);
+			warnings.push(`The MIDI file has ${n} melodic tracks. Using the 4 busiest; check in review.`);
 			indices = [...indices]
 				.sort((a, b) => trackNotes[b].length - trackNotes[a].length)
 				.slice(0, 4);
@@ -188,14 +188,14 @@ function assignTracksToVoices(
 	const sorted = [...trackNotes].sort((a, b) => avgMidi(b) - avgMidi(a));
 	if (n === 2) {
 		warnings.push(
-			'MIDI has 2 tracks — split each into 2 voices by pitch order; check voice assignment in review.'
+			'The MIDI file has 2 tracks, so each was split into 2 voices by pitch order. Check which voice is which in review.'
 		);
 		const [t0a, t0b] = splitByPitchOrder(sorted[0], 2);
 		const [t1a, t1b] = splitByPitchOrder(sorted[1], 2);
 		return [t0a, t0b, t1a, t1b];
 	}
 	warnings.push(
-		'MIDI has 3 melodic tracks — assigned to tenor/lead/bass by pitch, baritone left empty; fix in review.'
+		'The MIDI file has 3 melodic tracks. By pitch they went to tenor, lead and bass, and the baritone is empty; fix it in review.'
 	);
 	return [sorted[0], sorted[1], [], sorted[2]];
 }
@@ -207,7 +207,7 @@ function enforceMonophony(notes: RawNote[], role: string, warnings: string[]): v
 		if (Math.abs(notes[i].start - notes[i - 1].start) < EPS) {
 			notes.splice(i, 1); // sorted with higher midi first → keep top
 			if (!warned) {
-				warnings.push(`Simultaneous notes in the ${role} voice — kept the top note.`);
+				warnings.push(`The ${role} voice had chords; kept the top note.`);
 				warned = true;
 			}
 		}
