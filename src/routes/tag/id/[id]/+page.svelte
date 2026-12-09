@@ -13,6 +13,7 @@
 	import { VOICE_NAMES } from '$lib/notation/types';
 	import { player } from '$lib/audio/player.svelte';
 	import NotationRenderer from '$lib/components/notation/NotationRenderer.svelte';
+	import Icon from '$lib/components/Icon.svelte';
 	import { arrangerName, dayLabel, hostLabel, keyLabel, originLabel } from '$lib/format';
 
 	const id = $derived(parseInt($page.params.id ?? '', 10));
@@ -93,10 +94,10 @@
 
 	// Three notation sizes for the view-settings rail (persisted app-wide).
 	const FONT_SIZES = [
-		{ value: 0.85, label: 'Small', glyph: '0.7rem' },
-		{ value: 1, label: 'Default', glyph: '0.9rem' },
-		{ value: 1.15, label: 'Large', glyph: '1.15rem' },
-	];
+		{ value: 0.85, label: 'Small', icon: 'size-s' },
+		{ value: 1, label: 'Default', icon: 'size-m' },
+		{ value: 1.15, label: 'Large', icon: 'size-l' },
+	] as const;
 
 	const unchecked = $derived(tag?.metadata.status === 'auto-generated');
 
@@ -138,12 +139,25 @@
 		}
 	}
 
-	function shareUrl() {
-		if (navigator.share && tag) {
-			navigator.share({ url: window.location.href });
-		} else {
-			navigator.clipboard.writeText(window.location.href);
+	// Copying is silent, so the button confirms it: a check for 1.5s.
+	let copied = $state(false);
+	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+
+	async function shareUrl() {
+		const url = window.location.href;
+		if (navigator.share) {
+			// Closing the share sheet rejects with AbortError; that's not a failure.
+			await navigator.share({ url }).catch(() => {});
+			return;
 		}
+		try {
+			await navigator.clipboard.writeText(url);
+		} catch {
+			return;
+		}
+		copied = true;
+		clearTimeout(copiedTimer);
+		copiedTimer = setTimeout(() => (copied = false), 1500);
 	}
 
 	async function handleDelete() {
@@ -169,51 +183,6 @@
 	}
 </script>
 
-{#snippet iconWrapped()}
-	<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-		<line x1="3" y1="6" x2="21" y2="6" />
-		<path d="M3 12h15a3 3 0 1 1 0 6h-4" />
-		<polyline points="16 16 14 18 16 20" />
-		<line x1="3" y1="18" x2="10" y2="18" />
-	</svg>
-{/snippet}
-
-{#snippet iconScroll()}
-	<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-		<polyline points="18 8 22 12 18 16" />
-		<polyline points="6 8 2 12 6 16" />
-		<line x1="2" y1="12" x2="22" y2="12" />
-	</svg>
-{/snippet}
-
-{#snippet iconImage()}
-	<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-		<rect x="3" y="3" width="18" height="18" rx="2" />
-		<circle cx="9" cy="9" r="2" />
-		<path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
-	</svg>
-{/snippet}
-
-{#snippet iconLink()}
-	<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-		<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-		<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-	</svg>
-{/snippet}
-
-{#snippet iconPlay()}
-	<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-		<polygon points="7 5 19 12 7 19 7 5" />
-	</svg>
-{/snippet}
-
-{#snippet iconStop()}
-	<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-		<rect x="6" y="6" width="12" height="12" rx="1" />
-	</svg>
-{/snippet}
-
-
 <svelte:head>
 	<title>{tag?.metadata.title || 'Tag'} - numtags</title>
 </svelte:head>
@@ -235,7 +204,7 @@
 				<span class="id-chip text-sm sm:text-base" class:unchecked>
 					{local ? 'yours' : `#${tag.metadata.tag_id}`}
 				</span>
-				<span class="min-w-0">{tag.metadata.title}</span>
+				<span class="min-w-0 text-balance">{tag.metadata.title}</span>
 			</h1>
 			<p class="mt-2 text-ink-muted">
 				{#each meta as item, i (i)}{#if i > 0}{' · '}{/if}<span class="whitespace-nowrap">{item}</span>{/each}
@@ -295,28 +264,27 @@
 						title={playingAll ? 'Stop' : 'Play all voices'}
 						aria-label={playingAll ? 'Stop playback' : 'Play all voices'}
 					>
-						{#if playingAll}{@render iconStop()}{:else}<span class="play-nudge"
-								>{@render iconPlay()}</span
-							>{/if}
+						<Icon name={playingAll ? 'stop' : 'play'} />
 					</button>
 					<button
 						onclick={shareAsImage}
 						disabled={isSharing}
 						class="tool"
-						title="Share as image"
+						title="Download as image"
 						aria-label="Download the notation as an image"
 					>
-						{@render iconImage()}
+						<Icon name="image-down" />
 					</button>
 					<button
 						onclick={shareUrl}
 						class="tool"
-						title="Share link"
-						aria-label="Share or copy the link to this tag"
+						title={copied ? 'Link copied' : 'Share link'}
+						aria-label={copied ? 'Link copied' : 'Share or copy the link to this tag'}
 					>
-						{@render iconLink()}
+						<Icon name={copied ? 'check' : 'link'} />
 					</button>
 				</div>
+				<span class="sr-only" role="status">{copied ? 'Link copied' : ''}</span>
 
 				<!-- view settings: layout (§8.3) · size · sharps-only -->
 				<div class="rail-group" role="group" aria-label="Layout">
@@ -327,7 +295,7 @@
 						title="Wrapped systems"
 						aria-label="Wrapped layout"
 					>
-						{@render iconWrapped()}
+						<Icon name="wrap" />
 					</button>
 					<button
 						onclick={() => setLayout('continuous')}
@@ -336,7 +304,7 @@
 						title="Horizontal scroll"
 						aria-label="Scrolling layout"
 					>
-						{@render iconScroll()}
+						<Icon name="scroll" />
 					</button>
 				</div>
 
@@ -349,7 +317,7 @@
 							title="{size.label} notation"
 							aria-label="{size.label} notation size"
 						>
-							<span class="font-bold" style="font-size: {size.glyph}">A</span>
+							<Icon name={size.icon} />
 						</button>
 					{/each}
 				</div>
@@ -357,12 +325,12 @@
 				<div class="rail-group">
 					<button
 						onclick={() => (settings.sharpsOnly = !settings.sharpsOnly)}
-						class="tool font-mono text-lg"
+						class="tool"
 						aria-pressed={settings.sharpsOnly}
 						title="Show every accidental as a sharp (♯4 instead of ♭5)"
 						aria-label="Show every accidental as a sharp"
 					>
-						#
+						<Icon name="sharp" />
 					</button>
 				</div>
 			</div>
@@ -472,11 +440,5 @@
 		.rail {
 			gap: 16px;
 		}
-	}
-
-	/* the play triangle's weight sits left of its box: nudge toward the point */
-	.play-nudge {
-		display: inline-flex;
-		margin-left: 2px;
 	}
 </style>

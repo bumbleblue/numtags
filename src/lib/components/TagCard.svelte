@@ -78,7 +78,9 @@
 		>
 			{local ? 'yours' : `#${tag.metadata.tag_id}`}{#if unchecked}<span class="sr-only">, auto-generated</span>{/if}
 		</span>
-		<a href="/tag/id/{tag.metadata.tag_id}" class="card-link min-w-0">{tag.metadata.title}</a>
+		<a href="/tag/id/{tag.metadata.tag_id}" class="card-link min-w-0 text-balance"
+			>{tag.metadata.title}</a
+		>
 	</h3>
 
 	{#if meta.length > 0}

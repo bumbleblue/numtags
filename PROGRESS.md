@@ -19,6 +19,11 @@ Last updated: 2026-12-09 (branch `c/emil-prototype-cleanup-4ef7ae`).
 - Parts filter and "Follow a part" are `.toggle-group`s; the tag page,
   import options, review panels, history items and status notes are
   surfaces. Status notes keep their meaning in coloured text, not borders.
+- **Merged `main`** (the fork's work): the "Checked only" filter (now a
+  `.toggle-group` like Parts) and the fork's icon set (`Icon.svelte`: one
+  24px grid, rounded solid play/stop, a drawn sharp and size "A"s, a
+  download arrow), which the tag page rail now uses; copying the link
+  shows a check for 1.5s; cancelling the share sheet no longer throws.
 
 ## Decision: tag notation surface = "Lanes" (2026-12-09, from /proto/tag-surface)
 
@@ -29,14 +34,14 @@ lines with no hierarchy; the filled measure panels looked wrong.
 
 - **Surface:** the whole tag sits on one raised fill (`--paper-1`, #202020)
   on the #151515 page, no border. Full-bleed on phones, 10px radius from
-  `sm` up. Lives in `.notation-surface` (app.css).
+  `sm` up. Now the app-wide `.surface` (see the system entry above).
 - **Structure runs with the voices:** tenor and baritone rows carry a faint
   lane (ink 3.5%); lanes are drawn per measure, so the 6px gap between
   measures breaks every lane and the breaks mark the measures. No barlines,
   no staff frame, no lyric rule.
 - **Bar numbers** above every measure (0.55em, ink 42%, tabular). The frame
   gets 1rem top padding because it scrolls sideways, which also clips
-  anything drawn above it. Card previews (`maxMeasures`) skip the numbers.
+  anything drawn above it. Card previews (`variant="preview"`) skip them.
 - **Follow a part:** picking a voice lights its lane (ink 8.5%) across every
   system and scrims the other three voices with the surface colour; lyrics
   stay. Persisted in settings (`followVoice`), since a baritone stays a
@@ -84,6 +89,11 @@ lines with no hierarchy; the filled measure panels looked wrong.
 - **Removed tag #2079** ("50 Shades of Grey", Eileen's call: unknown tag,
   wrong tone, and it sorted first). `scripts/bbstags-to-numeric.ts` has an
   `EXCLUDED_IDS` set so bulk runs don't bring it back.
+- **Library filter "Checked only"** (Status toggle, on the same toggle
+  track as Parts): keeps tags whose status isn't `auto-generated`, i.e.
+  checked in review or hand-made. `isChecked()` in `src/lib/data.ts` is the
+  one rule; tests in `src/lib/data.test.ts`. Today it leaves the 5 golden
+  tags.
 - **Bug fixed on the way:** `scripts/generate-tags.js` dropped
   `source_url`, so catalog tag pages never linked to barbershoptags.com.
 - New `src/lib/format.ts` (key glyphs, arranger, dates, origin and host

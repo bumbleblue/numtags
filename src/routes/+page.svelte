@@ -26,6 +26,7 @@
 	});
 	let difficulty = $state('');
 	let selectedParts = $state<number[]>([]);
+	let checkedOnly = $state(false);
 
 	/** Bumped whenever the local library refreshes so the search re-runs. */
 	let libraryVersion = $state(0);
@@ -57,6 +58,7 @@
 			arranger: arranger || undefined,
 			difficulty: difficulty || undefined,
 			parts: selectedParts.length > 0 ? selectedParts : undefined,
+			checkedOnly,
 		});
 	});
 
@@ -68,7 +70,11 @@
 	const anyUnchecked = $derived(catalogResults.some((r) => r.item.metadata.status === 'auto-generated'));
 
 	const hasFilters = $derived(
-		searchQuery.trim() !== '' || arranger !== '' || difficulty !== '' || selectedParts.length > 0,
+		searchQuery.trim() !== '' ||
+			arranger !== '' ||
+			difficulty !== '' ||
+			selectedParts.length > 0 ||
+			checkedOnly,
 	);
 
 	// Distinguish "nothing imported ever" from "filtered out by the search".
@@ -82,6 +88,7 @@
 		arranger = '';
 		difficulty = '';
 		selectedParts = [];
+		checkedOnly = false;
 	}
 </script>
 
@@ -91,7 +98,7 @@
 
 <div class="space-y-8">
 	<header class="max-w-2xl">
-		<h1 class="text-2xl sm:text-3xl font-bold text-ink-bright tracking-[-0.02em]">
+		<h1 class="text-2xl sm:text-3xl font-bold text-ink-bright tracking-[-0.02em] text-balance">
 			Barbershop tags, written in numbers
 		</h1>
 		<p class="mt-2 text-ink-muted">
@@ -109,7 +116,14 @@
 			class="search-input min-h-[44px]"
 			aria-label="Search tags"
 		/>
-		<SearchFiltersComponent {difficulties} {parts} bind:arranger bind:difficulty bind:selectedParts />
+		<SearchFiltersComponent
+			{difficulties}
+			{parts}
+			bind:arranger
+			bind:difficulty
+			bind:selectedParts
+			bind:checkedOnly
+		/>
 	</div>
 
 	{#if libraryError}

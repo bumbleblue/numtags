@@ -5,6 +5,8 @@
 		arranger?: string;
 		difficulty?: string;
 		selectedParts?: number[];
+		/** Only tags a person has checked or written. */
+		checkedOnly?: boolean;
 		onchange?: () => void;
 	}
 
@@ -14,10 +16,13 @@
 		arranger = $bindable(''),
 		difficulty = $bindable(''),
 		selectedParts = $bindable([]),
+		checkedOnly = $bindable(false),
 		onchange,
 	}: Props = $props();
 
-	const hasActive = $derived(arranger !== '' || difficulty !== '' || selectedParts.length > 0);
+	const hasActive = $derived(
+		arranger !== '' || difficulty !== '' || selectedParts.length > 0 || checkedOnly,
+	);
 
 	function togglePart(part: number) {
 		selectedParts = selectedParts.includes(part)
@@ -30,6 +35,7 @@
 		arranger = '';
 		difficulty = '';
 		selectedParts = [];
+		checkedOnly = false;
 		onchange?.();
 	}
 
@@ -73,6 +79,26 @@
 					{part}
 				</button>
 			{/each}
+		</div>
+	</div>
+
+	<!-- One toggle on the same soft track as the part counts. Most of the
+	     catalog is unchecked machine output (dashed numbers); this hides it. -->
+	<div>
+		<div id="status-label" class="text-sm text-ink-muted">Status</div>
+		<div class="toggle-group mt-1" role="group" aria-labelledby="status-label">
+			<button
+				type="button"
+				class="tool px-3"
+				onclick={() => {
+					checkedOnly = !checkedOnly;
+					onchange?.();
+				}}
+				aria-pressed={checkedOnly}
+				title="Only tags a person has checked or written"
+			>
+				Checked only
+			</button>
 		</div>
 	</div>
 

@@ -1,5 +1,5 @@
 // Auto-generated file - do not edit manually
-// Generated on: 2026-12-09T12:19:25.390Z
+// Generated on: 2026-12-09T12:23:28.912Z
 // Source: data/tags/ directory
 
 import type { Tag } from './types';

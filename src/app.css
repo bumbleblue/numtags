@@ -71,6 +71,9 @@
 
   body {
     @apply bg-paper-0 text-ink;
+    /* Light text on a dark page renders heavy with subpixel smoothing. */
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 }
 
