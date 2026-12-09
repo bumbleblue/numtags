@@ -23,6 +23,7 @@
 	import type { Playhead } from '$lib/audio/player.svelte';
 	import { settings } from '$lib/settings.svelte';
 	import BeatCell from './BeatCell.svelte';
+	import Icon from '../Icon.svelte';
 
 	interface Props {
 		/** Canonical ASCII notation body — parsed internally. */
@@ -241,12 +242,9 @@
 					aria-pressed={playingVoice === vi}
 				>
 					<span class="label-text">{VOICE_ABBREV[vi] ?? '·'}</span>
-					<span
-						class="play-glyph"
-						class:stop={playingVoice === vi}
-						class:on={playingVoice === vi}
-						aria-hidden="true"
-					></span>
+					<span class="play-glyph" class:on={playingVoice === vi} aria-hidden="true">
+						<Icon name={playingVoice === vi ? 'stop' : 'play'} size="100%" />
+					</span>
 				</button>
 			{:else}
 				<div class="label-cell"><span class="label-text">{VOICE_ABBREV[vi] ?? '·'}</span></div>
@@ -429,22 +427,19 @@
 		color: var(--ink);
 	}
 
+	/* Same rounded play/stop glyphs as the tag page's play button. */
 	.play-glyph {
 		flex-shrink: 0;
-		width: 0;
-		height: 0;
-		border-left: 0.42em solid var(--ink-muted);
-		border-top: 0.3em solid transparent;
-		border-bottom: 0.3em solid transparent;
+		display: inline-flex;
+		width: 0.8em;
+		height: 0.8em;
+		color: var(--ink-muted);
 		opacity: 0;
-		transition: opacity 120ms;
+		transition: opacity 120ms ease-out;
 	}
 
-	.play-glyph.stop {
-		width: 0.55em;
-		height: 0.55em;
-		border: none;
-		background: var(--ink);
+	.play-glyph.on {
+		color: var(--ink);
 	}
 
 	.staff-frame:hover .play-glyph,

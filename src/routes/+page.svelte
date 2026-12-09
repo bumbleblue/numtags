@@ -98,7 +98,7 @@
 
 <div class="space-y-8">
 	<header class="max-w-2xl">
-		<h1 class="text-2xl sm:text-3xl font-bold text-ink-bright tracking-[-0.02em]">
+		<h1 class="text-2xl sm:text-3xl font-bold text-ink-bright tracking-[-0.02em] text-balance">
 			Barbershop tags, written in numbers
 		</h1>
 		<p class="mt-2 text-ink-muted">
