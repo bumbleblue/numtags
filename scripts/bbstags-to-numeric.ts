@@ -50,6 +50,10 @@ const XMLSerializerCtor = domWindow.XMLSerializer;
 
 const API = 'https://www.barbershoptags.com/api.php';
 const POLITE_DELAY_MS = 300;
+/** Tags deliberately kept out of the catalog, so bulk runs don't bring them back. */
+const EXCLUDED_IDS = new Set([
+	2079, // "50 Shades of Grey": the title doesn't suit the catalog (removed 2026-12)
+]);
 
 const MUSICXML_TYPES = new Set(['xml', 'musicxml', 'mxl']);
 const MIDI_TYPES = new Set(['mid', 'midi']);
@@ -565,6 +569,13 @@ async function processRecord(
 		warnings: []
 	};
 	report.push(entry);
+
+	if (EXCLUDED_IDS.has(rec.id)) {
+		entry.status = 'failed';
+		entry.error = 'excluded from the catalog (EXCLUDED_IDS)';
+		console.log(`⏭  #${rec.id} ${rec.title} — ${entry.error}`);
+		return;
+	}
 
 	// Already there (any filename) → skip unless --force, which overwrites in place;
 	// same title but a different tag → id-suffixed filename.

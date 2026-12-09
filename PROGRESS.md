@@ -1,7 +1,48 @@
 # numtags — build status
 
 Tracks the Fable rebuild against [FABLE_SPEC.md](FABLE_SPEC.md) §12 milestones.
-Last updated: 2026-10-15 (branch `claude/repo-infra-optimization-dbb8e5`).
+Last updated: 2026-12-09 (branch `c/emil-prototype-cleanup-4ef7ae`).
+
+## Where we left off (session of 2026-12-09, design and copy cleanup)
+
+- **Goal:** strip the leftover generated-UI patterns before numtags goes in
+  a portfolio. The brand (Base16 palette, Quattro, square boxes) is unchanged.
+- **Structure:** no centered heroes, and every page shares the logo's left
+  edge. Long-form pages (about, guide, impressum) use `.prose-page`, a 42rem
+  reading column where headings do the separating instead of boxes. The tag
+  page lost its "Tag Information" box (the metadata is one lead-sheet line
+  under the title) and the extra frame around the notation, since each
+  staff draws its own.
+- **Signature:** the tag number chip (`.id-chip`) leads every title on
+  cards, the tag page, the changes feed and history. A dashed chip means
+  status `auto-generated`. It replaced the orange "Auto-generated" badge and
+  the traffic-light difficulty chips, which said nothing when 330 of 335
+  tags were unchecked and 334 of 335 were "Easy". The catalog header
+  explains the dashed box once; the tag page says it in words, with a
+  "fix it" link to the editor.
+- **Cards** are one link (a stretched title link, no "View tag" button).
+  The meta line is `arr. X · B♭`, with parts only when there aren't four.
+  Lyrics use `text-lyric` wherever they appear, matching the notation.
+- **Guide** renders the §3.4 worked example with `NotationRenderer` next to
+  its ASCII, with a sticky contents column on desktop. **About** was
+  rewritten (no feature grid or FAQ accordion). Parts filter is a toggle
+  group; review tabs are underlined (`.tab-btn`) like the nav.
+- **Copy pass:** every rendered string lost its em dashes and stock
+  phrasing, including editor diagnoses (`diagnose.ts`, now spliced as
+  `Can't read "x": …` by `parse.ts`) and importer warnings. Tests pin some
+  phrases ("set the key in review", "scale degrees 1–7"), so those stayed.
+  "Not configured" now reads "isn't set up on this server" everywhere.
+- **Removed tag #2079** ("50 Shades of Grey", Eileen's call: unknown tag,
+  wrong tone, and it sorted first). `scripts/bbstags-to-numeric.ts` has an
+  `EXCLUDED_IDS` set so bulk runs don't bring it back.
+- **Library filter "Checked only"** (Status toggle, same boxed style as
+  Parts): keeps tags whose status isn't `auto-generated`, i.e. checked in
+  review or hand-made. `isChecked()` in `src/lib/data.ts` is the one rule;
+  tests in `src/lib/data.test.ts`. Today it leaves the 5 golden tags.
+- **Bug fixed on the way:** `scripts/generate-tags.js` dropped
+  `source_url`, so catalog tag pages never linked to barbershoptags.com.
+- New `src/lib/format.ts` (key glyphs, arranger, dates, origin and host
+  labels). `OriginBadge` and `StatusBadge` were deleted.
 
 ## Where we left off (session of 2026-10-15, infra cost: container → Worker)
 

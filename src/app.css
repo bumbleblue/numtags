@@ -70,12 +70,6 @@
     @apply w-full px-4 py-3 border border-paper-3 rounded focus:outline-none focus:border-ink-muted focus:ring-0 bg-transparent text-ink placeholder-ink-muted;
   }
 
-  /* Image generation styling - force black text */
-  .image-generation,
-  .image-generation * {
-    color: #000000 !important;
-  }
-
   .btn-primary {
     @apply bg-accent hover:bg-accent-hover text-paper-0 font-medium py-2 px-4 rounded transition-colors duration-200;
   }
@@ -90,17 +84,72 @@
     @apply bg-transparent border-paper-3;
   }
 
-  /* Text colors - all using Snow Storm for better readability */
-  .text-primary {
+  /* The tag number is a tag's identity (JD-style): it leads every title —
+     cards, the tag page, the changes feed. A dashed box means the tag was
+     machine-converted and nobody has checked it yet (status
+     auto-generated); the solid box is a tag a person wrote or checked. */
+  .id-chip {
+    @apply inline-flex shrink-0 items-center border border-paper-3 rounded px-1.5 text-ink-muted font-normal leading-normal tabular-nums whitespace-nowrap;
+  }
+
+  .id-chip.unchecked {
+    @apply border-dashed;
+  }
+
+  /* Underlined tabs, the same treatment as the active nav item: the
+     filled accent box stays reserved for each screen's primary action. */
+  .tab-btn {
+    @apply px-3 min-h-[44px] text-sm text-ink-muted underline-offset-8 decoration-1 transition-colors;
+  }
+
+  .tab-btn:hover {
     @apply text-ink;
   }
 
-  .text-secondary {
-    @apply text-ink;
+  .tab-btn[aria-selected='true'] {
+    @apply text-ink-bright underline;
   }
 
-  .text-muted {
-    @apply text-ink-muted;
+  /* Long-form pages (about, guide, impressum): a reading column, not a
+     stack of boxes. Headings and spacing do the separating. */
+  .prose-page {
+    @apply max-w-[42rem] text-ink leading-relaxed;
+  }
+
+  .prose-page > * + * {
+    @apply mt-4;
+  }
+
+  .prose-page h1 {
+    @apply text-2xl sm:text-3xl font-bold leading-tight text-ink-bright tracking-[-0.02em];
+  }
+
+  .prose-page .lead {
+    @apply text-lg;
+  }
+
+  .prose-page h2 {
+    @apply mt-12 text-lg font-semibold text-ink-bright scroll-mt-6;
+  }
+
+  .prose-page h3 {
+    @apply mt-8 font-semibold text-ink-bright;
+  }
+
+  .prose-page a {
+    @apply underline underline-offset-2 hover:text-ink-bright;
+  }
+
+  .prose-page code {
+    @apply font-mono text-ink-bright bg-paper-1 border border-paper-2 rounded px-1 whitespace-nowrap;
+  }
+
+  .prose-page pre {
+    @apply font-mono text-sm text-ink bg-paper-1 border border-paper-2 rounded p-4 overflow-x-auto leading-relaxed;
+  }
+
+  .prose-page ul {
+    @apply list-disc pl-5 space-y-1;
   }
 
   /* Dropdown arrow */

@@ -42,7 +42,7 @@
 </div>
 
 {#if remaining > 0}
-	<div class="flex flex-col items-center gap-2 pt-2">
+	<div class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
 		<button onclick={() => extraPages++} class="btn-secondary min-h-[44px] px-6">
 			Show {Math.min(pageSize, remaining)} more
 		</button>

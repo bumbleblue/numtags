@@ -12,8 +12,7 @@
 	import { parse } from '$lib/notation/parse';
 	import { player } from '$lib/audio/player.svelte';
 	import NotationRenderer from '$lib/components/notation/NotationRenderer.svelte';
-	import OriginBadge from '$lib/components/OriginBadge.svelte';
-	import StatusBadge from '$lib/components/StatusBadge.svelte';
+	import { arrangerName, dayLabel, hostLabel, keyLabel, originLabel } from '$lib/format';
 
 	const id = $derived(parseInt($page.params.id ?? '', 10));
 	const local = $derived(!isNaN(id) && isLocalId(id));
@@ -98,18 +97,21 @@
 		{ value: 1.15, label: 'Large', glyph: '1.15rem' },
 	];
 
-	function getDifficultyColor(difficulty: string) {
-		switch (difficulty) {
-			case 'Easy':
-				return 'border-success text-success';
-			case 'Medium':
-				return 'border-note text-note';
-			case 'Hard':
-				return 'border-danger text-danger';
-			default:
-				return 'border-paper-3 text-ink-muted';
-		}
-	}
+	const unchecked = $derived(tag?.metadata.status === 'auto-generated');
+
+	// What a lead sheet prints under its title: arranger, key, voicing.
+	const meta = $derived.by(() => {
+		if (!tag) return [];
+		const m = tag.metadata;
+		const arranger = arrangerName(m.arranger);
+		return [
+			local ? originLabel(m.origin) : null,
+			arranger ? `arr. ${arranger}` : 'Arranger unknown',
+			m.original_key && `Key of ${keyLabel(m.original_key)}`,
+			`${m.parts} part${m.parts === 1 ? '' : 's'}`,
+			m.difficulty,
+		].filter(Boolean);
+	});
 
 	const editHref = $derived(local ? `/review?local=${id}` : `/review?catalog=${id}`);
 
@@ -117,12 +119,17 @@
 		if (!tag || !notationEl) return;
 		isSharing = true;
 		try {
+			// The notation sits flush on the page; the image gets a margin.
+			const margin = 24;
 			const dataUrl = await toPng(notationEl, {
 				// page background — read live so palette swaps can't strand this hex
 				backgroundColor:
 					getComputedStyle(document.documentElement).getPropertyValue('--paper-0').trim() ||
 					'#151515',
 				pixelRatio: 2,
+				width: notationEl.offsetWidth + margin * 2,
+				height: notationEl.offsetHeight + margin * 2,
+				style: { padding: `${margin}px` },
 			});
 			const link = document.createElement('a');
 			link.download = `${tag.metadata.title.replace(/\s+/g, '-')}.png`;
@@ -216,39 +223,45 @@
 </svelte:head>
 
 {#if isLoading}
-	<div class="flex flex-col items-center justify-center py-12 gap-3">
-		<div class="animate-spin rounded-full h-8 w-8 border-b-2 border-accent"></div>
-		<p class="text-sm text-ink-muted">Loading tag…</p>
-	</div>
+	<p class="py-12 text-sm text-ink-muted">Loading tag…</p>
 {:else if !tag}
-	<div class="text-center py-12">
-		<h1 class="text-2xl font-bold text-ink mb-2">This tag doesn't exist or was removed</h1>
-		<p class="text-ink-muted mb-6">It may have been deleted, or the link is wrong.</p>
-		<a href="/" class="btn-primary inline-flex items-center justify-center min-h-[44px] px-6">
-			Back to Library
-		</a>
+	<div class="max-w-4xl py-12">
+		<h1 class="text-2xl font-bold text-ink-bright">This tag doesn't exist</h1>
+		<p class="mt-2 text-ink-muted">It may have been removed, or the link is wrong.</p>
+		<a href="/" class="btn-primary mt-6 inline-flex items-center min-h-[44px]">Back to the library</a>
 	</div>
 {:else}
-	<div class="max-w-4xl mx-auto">
-		<!-- Title -->
-		<div class="text-center mb-6">
-			<h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-ink mb-2">
-				{tag.metadata.title}
+	<div class="max-w-4xl">
+		<header class="mb-6">
+			<h1
+				class="flex items-baseline gap-3 text-2xl sm:text-3xl font-bold leading-tight text-ink-bright tracking-[-0.02em]"
+			>
+				<span class="id-chip text-sm sm:text-base" class:unchecked>
+					{local ? 'yours' : `#${tag.metadata.tag_id}`}
+				</span>
+				<span class="min-w-0">{tag.metadata.title}</span>
 			</h1>
-			<p class="text-lg text-ink-muted">
-				{local ? 'Your tag' : `Tag #${tag.metadata.tag_id}`}
+			<p class="mt-2 text-ink-muted">
+				{#each meta as item, i (i)}{#if i > 0}{' · '}{/if}<span class="whitespace-nowrap">{item}</span>{/each}
 			</p>
-			{#if liveFromCatalog}
-				<p class="text-sm text-ink-muted mt-1">
-					Freshly published — live from the catalog; it joins the app's offline bundle on the
-					next sync.
+			{#if unchecked}
+				<p class="mt-1 text-sm text-warning">
+					A script converted this tag, and nobody has checked it yet. If a note sounds wrong,
+					<a href={editHref} class="underline underline-offset-2 hover:text-ink-bright">fix it</a>.
 				</p>
 			{/if}
-		</div>
+			{#if liveFromCatalog}
+				<p class="mt-1 text-sm text-ink-muted">
+					Just published, so this copy comes live from the catalog. It will work offline after
+					the site's next update.
+				</p>
+			{/if}
+		</header>
 
-		<!-- Notation with the action rail beside it (icons; below on mobile) -->
-		<div class="flex flex-col sm:flex-row sm:items-start gap-3 mb-6">
-			<div bind:this={notationEl} class="card-bg rounded border p-3 sm:p-5 flex-1 min-w-0">
+		<!-- Notation with the action rail beside it (icons; below on mobile).
+		     No frame of its own: each staff already draws one. -->
+		<div class="flex flex-col sm:flex-row sm:items-start gap-3">
+			<div bind:this={notationEl} class="flex-1 min-w-0">
 				<NotationRenderer
 					parsed={parsed ?? undefined}
 					mode={layout}
@@ -333,7 +346,7 @@
 						onclick={() => (settings.sharpsOnly = !settings.sharpsOnly)}
 						class="icon-btn !border-0 !rounded-none font-mono text-lg"
 						aria-pressed={settings.sharpsOnly}
-						title="Sharps only — show every accidental as a sharp (#4 instead of b5)"
+						title="Show every accidental as a sharp (♯4 instead of ♭5)"
 						aria-label="Show every accidental as a sharp"
 					>
 						#
@@ -342,106 +355,60 @@
 			</div>
 		</div>
 
-		<!-- Metadata -->
-		<div class="card-bg rounded border p-6">
-			<div class="flex justify-between items-start mb-6 gap-2">
-				<h2 class="text-2xl font-semibold text-ink">Tag Information</h2>
-				<div class="flex flex-col items-end gap-1.5">
-					<span
-						class="inline-flex items-center border rounded px-2 py-0.5 text-sm {getDifficultyColor(
-							tag.metadata.difficulty,
-						)}"
-					>
-						{tag.metadata.difficulty}
-					</span>
-					{#if local}
-						<OriginBadge origin={tag.metadata.origin ?? 'authored'} />
-					{/if}
-					<StatusBadge status={tag.metadata.status} />
-				</div>
-			</div>
-
-			<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-				<div>
-					<span class="text-sm font-medium text-ink-muted">Arranger:</span>
-					<span class="ml-2 text-ink">{tag.metadata.arranger}</span>
-				</div>
-				<div>
-					<span class="text-sm font-medium text-ink-muted">Date Added:</span>
-					<span class="ml-2 text-ink">
-						{new Date(tag.metadata.date_added).toLocaleDateString()}
-					</span>
-				</div>
-				<div>
-					<span class="text-sm font-medium text-ink-muted">Parts:</span>
-					<span class="ml-2 text-ink">
-						{tag.metadata.parts} part{tag.metadata.parts === 1 ? '' : 's'}
-					</span>
-				</div>
-				{#if tag.metadata.original_key}
-					<div>
-						<span class="text-sm font-medium text-ink-muted">Original Key:</span>
-						<span class="ml-2 text-ink font-mono">{tag.metadata.original_key}</span>
-					</div>
-				{/if}
-				{#if tag.metadata.source_url}
-					<div>
-						<span class="text-sm font-medium text-ink-muted">Source:</span>
-						<a
-							href={tag.metadata.source_url}
-							target="_blank"
-							rel="noopener"
-							class="ml-2 underline underline-offset-2 hover:text-ink-bright"
-						>
-							View Original
-						</a>
-					</div>
-				{/if}
-			</div>
-
+		<div class="mt-8 max-w-2xl space-y-5">
 			{#if tag.metadata.lyrics}
-				<div class="border border-paper-2 rounded p-4 mb-4">
-					<h3 class="text-sm font-medium text-ink-muted mb-2">Lyrics</h3>
-					<p class="text-ink italic">“{tag.metadata.lyrics}”</p>
-				</div>
+				<section>
+					<h2 class="text-sm text-ink-muted">Lyrics</h2>
+					<p class="mt-1 italic text-lyric">{tag.metadata.lyrics}</p>
+				</section>
 			{/if}
 
 			{#if tag.metadata.comments}
-				<div class="border border-paper-2 rounded p-4">
-					<h3 class="text-sm font-medium text-ink-muted mb-2">Notes</h3>
-					<p class="text-ink">{tag.metadata.comments}</p>
-				</div>
+				<section>
+					<h2 class="text-sm text-ink-muted">Notes</h2>
+					<p class="mt-1 text-ink">{tag.metadata.comments}</p>
+				</section>
 			{/if}
-		</div>
 
-		<!-- Rarer actions live below the tag information -->
-		<div class="flex justify-end gap-3 mt-4">
-			{#if local}
-				<button
-					onclick={handleDelete}
-					disabled={isDeleting}
-					class="min-h-[44px] px-5 rounded font-medium border border-danger text-danger hover:bg-danger hover:bg-opacity-10 transition-colors"
-				>
-					{isDeleting ? 'Deleting…' : 'Delete'}
-				</button>
-			{/if}
-			{#if !local}
-				<a
-					href="/tag/id/{id}/history"
-					class="btn-secondary min-h-[44px] inline-flex items-center px-5"
-				>
-					History
-				</a>
-			{/if}
-			<a href={editHref} class="btn-secondary min-h-[44px] inline-flex items-center px-5">Edit</a>
+			<p class="text-sm text-ink-muted">
+				Added {dayLabel(tag.metadata.date_added)}{#if tag.metadata.source_url}
+					· <a
+						href={tag.metadata.source_url}
+						target="_blank"
+						rel="noopener"
+						class="underline underline-offset-2 hover:text-ink"
+						>original on {hostLabel(tag.metadata.source_url)}</a
+					>{/if}
+			</p>
+
+			<div class="flex flex-wrap gap-3">
+				<a href={editHref} class="btn-secondary min-h-[44px] inline-flex items-center px-5">Edit</a>
+				{#if !local}
+					<a
+						href="/tag/id/{id}/history"
+						class="btn-secondary min-h-[44px] inline-flex items-center px-5"
+					>
+						History
+					</a>
+				{/if}
+				{#if local}
+					<button
+						onclick={handleDelete}
+						disabled={isDeleting}
+						class="min-h-[44px] px-5 rounded font-medium border border-danger text-danger hover:bg-danger/10 transition-colors"
+					>
+						{isDeleting ? 'Deleting…' : 'Delete'}
+					</button>
+				{/if}
+			</div>
 		</div>
 
 		<!-- On to the next tag — the way back to the library is a search -->
-		<form class="max-w-md mx-auto mt-8" onsubmit={searchLibrary}>
+		<form class="mt-12 max-w-md" onsubmit={searchLibrary}>
 			<input
 				type="search"
 				bind:value={searchInput}
-				placeholder="Search library…"
+				placeholder="Search the library"
 				aria-label="Search library"
 				class="search-input min-h-[44px]"
 			/>

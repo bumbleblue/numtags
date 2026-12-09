@@ -37,6 +37,8 @@ export interface SearchFilters {
   arranger?: string;
   difficulty?: string;
   parts?: number[];
+  /** Only tags a person has checked or written (status not `auto-generated`). */
+  checkedOnly?: boolean;
 }
 
 export interface SearchResult {

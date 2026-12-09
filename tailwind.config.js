@@ -42,7 +42,8 @@ export default {
         warning: '#d28445', // base09
         note: '#f4bf75',    // base0A — hints, import notes, medium difficulty
         success: '#90a959', // base0B
-        info: '#aa759f'     // base0E — reserved, currently unused
+        info: '#aa759f',    // base0E — reserved, currently unused
+        lyric: '#f4bf75'    // base0A — lyrics wherever they appear (= --lyric)
       }
     }
   },

@@ -56,8 +56,8 @@
 			label: 'rhythm',
 			glyphs: [
 				['-', 'hold the note one more beat'],
-				['.', 'dotted (add half)'],
-				['/', 'eighth (// = sixteenth)'],
+				['.', 'dotted, half as long again'],
+				['/', 'eighth (// is a sixteenth)'],
 				['0', 'rest'],
 				['|', 'barline'],
 			],
@@ -65,8 +65,8 @@
 		{
 			label: 'holds',
 			glyphs: [
-				['~', 'tie (before the note it ties into: ~5)'],
-				['x', 'posted — hold until the director cuts'],
+				['~', 'tie, in front of the note it ties into (~5)'],
+				['x', 'posted, held until the director cuts'],
 				['_', 'held lyric beat'],
 			],
 		},
@@ -147,7 +147,7 @@
 						<button
 							class="btn-secondary !px-0 w-11 min-h-[44px] font-mono text-base"
 							title={hint}
-							aria-label="{g} — {hint}"
+							aria-label="{g}, {hint}"
 							onclick={() => insertGlyph(g)}>{g}</button
 						>
 					{/each}
@@ -178,7 +178,7 @@
 			autocapitalize="off"
 			autocomplete="off"
 			class="relative block w-full font-mono text-sm leading-relaxed p-3 bg-transparent text-ink border-none focus:outline-none focus:ring-0 whitespace-pre overflow-x-auto resize-none"
-			aria-label="Notation source — voice lines only (ASCII shorthand)"
+			aria-label="Notation source, voice lines only"
 		></textarea>
 	</div>
 
@@ -190,7 +190,7 @@
 						type="button"
 						class="err-item w-full text-left text-sm text-ink rounded px-2 py-1.5 flex gap-2 items-baseline"
 						onclick={() => jumpTo(w)}
-						title="Click to select the token in the source"
+						title="Select this in the source"
 					>
 						{#if w.line !== undefined}
 							<span class="shrink-0 font-mono text-xs text-ink-muted">line {w.line}</span>

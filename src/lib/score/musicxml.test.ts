@@ -298,7 +298,7 @@ describe('parseMusicXML: one piano-style part with two staves (as OMR emits)', (
 	const durs = (v: number, m: number) => score.voices[v].measures[m].map((e) => e.durationBeats);
 
 	it('splits the staves into tenor/lead and baritone/bass by pitch, per time slice', () => {
-		expect(warnings).toContain('Part "Piano" has 2 staves — each treated as its own part.');
+		expect(warnings).toContain('Part "Piano" has 2 staves; each is read as its own part.');
 		expect(steps(0, 0)).toEqual(['E', 'G', 'F']); // tenor
 		expect(steps(1, 0)).toEqual(['C', 'C', 'C']); // lead
 		expect(steps(2, 0)).toEqual(['G', 'G', 'G']); // baritone

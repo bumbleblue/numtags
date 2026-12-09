@@ -147,7 +147,7 @@
 		if (
 			!confirm(
 				`Revert “${title}” to the version from ${when(versions.find((v) => v.sha === sha)?.date ?? '')}? ` +
-					`The revert is public and itself revertable.`,
+					`Everyone will see the revert, and it can be undone too.`,
 			)
 		)
 			return;
@@ -159,7 +159,7 @@
 			localStorage.setItem('numtags-editor-name', editorName.trim());
 			await revertTag(id, sha, name, headSha ?? undefined);
 			revertSuccess =
-				'Reverted — the catalog is updated. The app’s bundled copy refreshes on the next site deploy.';
+				"Reverted. The catalog has the old version again; the app's offline copy catches up on the next site update.";
 			headMoved = true; // our own commit
 		} catch (e) {
 			revertError = e instanceof Error ? e.message : String(e);
@@ -186,42 +186,39 @@
 
 <svelte:window ononline={() => (online = true)} onoffline={() => (online = false)} />
 
-<div class="max-w-4xl mx-auto space-y-4">
+<div class="max-w-4xl space-y-4">
 	<header class="space-y-1">
 		<h1 class="text-2xl sm:text-3xl font-bold text-ink-bright">History</h1>
 		<p class="text-ink-muted">
-			<a href="/tag/id/{id}" class="underline underline-offset-2 hover:text-ink">{title}</a>
-			— every version of this catalog tag, newest first.
+			Every version of
+			{#if !isNaN(id) && !local}<span class="id-chip text-xs mx-0.5">#{id}</span>{/if}
+			<a href="/tag/id/{id}" class="underline underline-offset-2 hover:text-ink">{title}</a>,
+			newest first.
 		</p>
 	</header>
 
 	{#if isNaN(id) || (!local && !configured)}
-		<div class="card-bg border rounded p-6 text-center space-y-2">
-			<p class="text-ink">
-				{isNaN(id) ? "That tag doesn't exist." : "History needs the catalog service (not configured)."}
-			</p>
-			<a href="/" class="btn-primary inline-block">Back to Library</a>
-		</div>
+		<p class="py-6 text-ink-muted">
+			{isNaN(id)
+				? "That tag doesn't exist."
+				: "History needs the catalog service, which isn't set up on this server."}
+		</p>
 	{:else if local}
-		<div class="card-bg border rounded p-6 text-center space-y-2">
-			<p class="text-ink">This is a private tag in your library — it has no public history.</p>
+		<div class="py-6 space-y-2">
+			<p class="text-ink">This tag is private to your library, so it has no public history.</p>
 			<p class="text-sm text-ink-muted">
-				Publish it to the catalog from its edit screen and every later change will be tracked here.
+				Publish it from its edit screen and every change after that shows up here.
 			</p>
-			<a href="/tag/id/{id}" class="btn-primary inline-block">Back to the tag</a>
 		</div>
 	{:else if loading}
-		<div class="flex flex-col items-center justify-center py-12 gap-3">
-			<div class="animate-spin rounded-full h-8 w-8 border-b-2 border-accent"></div>
-			<p class="text-sm text-ink-muted">Loading history…</p>
-		</div>
+		<p class="py-6 text-sm text-ink-muted">Loading history…</p>
 	{:else if loadError}
-		<div class="card-bg border rounded p-6 text-center space-y-3">
-			<p class="text-ink">Couldn't load history — {loadError}</p>
+		<div class="py-6 space-y-3">
+			<p class="text-ink">Couldn't load the history ({loadError}).</p>
 			{#if !online}
-				<p class="text-sm text-ink-muted">You're offline — history needs a connection.</p>
+				<p class="text-sm text-ink-muted">You're offline, and the history needs a connection.</p>
 			{/if}
-			<button class="btn-primary" onclick={load}>Retry</button>
+			<button class="btn-primary min-h-[44px]" onclick={load}>Retry</button>
 		</div>
 	{:else}
 		{#if revertSuccess}
@@ -234,7 +231,7 @@
 		{/if}
 		{#if !online}
 			<p class="text-sm text-ink-muted border border-paper-3 rounded p-3">
-				You're offline — history may be stale, and reverting needs a connection.
+				You're offline. This history may be out of date, and reverting needs a connection.
 			</p>
 		{/if}
 
@@ -285,7 +282,7 @@
 
 										<div class="flex flex-wrap items-end gap-3 pt-1">
 											<label class="block text-sm text-ink">
-												Your name (for the revert commit)
+												Your name, shown in the history
 												<input
 													type="text"
 													maxlength="80"
@@ -297,14 +294,14 @@
 											<button
 												class="btn-secondary min-h-[44px] disabled:opacity-60 disabled:cursor-not-allowed"
 												disabled={reverting || !online}
-												title={!online ? "You're offline — reverting needs a connection" : ''}
+												title={!online ? 'Reverting needs a connection' : ''}
 												onclick={() => revert(v.sha)}
 											>
 												{reverting ? 'Reverting…' : 'Revert to this version'}
 											</button>
 										</div>
 									{:else}
-										<p class="text-sm text-ink-muted">Identical to the current version.</p>
+										<p class="text-sm text-ink-muted">Same as the current version.</p>
 									{/if}
 								{/if}
 							{/if}
@@ -315,21 +312,21 @@
 		</ol>
 
 		{#if viewError}
-			<p class="text-sm text-danger" role="alert">Couldn't load that version — {viewError}</p>
+			<p class="text-sm text-danger" role="alert">Couldn't load that version ({viewError}).</p>
 		{/if}
 
 		{#if versions.length === 1}
-			<p class="text-sm text-ink-muted text-center">No edits yet — this is the original.</p>
+			<p class="text-sm text-ink-muted">No edits yet. This is the original.</p>
 		{:else if versions.length === 0}
-			<div class="card-bg border rounded p-6 text-center space-y-2">
+			<div class="py-6 space-y-2">
 				<p class="text-ink">No history for this tag.</p>
 				<p class="text-sm text-ink-muted">
-					It may be newer than the deployed catalog, or the id is wrong.
+					It may be newer than this copy of the app, or the number is wrong.
 				</p>
 			</div>
 		{/if}
 
-		<p class="text-sm text-ink-muted text-center">
+		<p class="text-sm text-ink-muted">
 			<a href="/changes" class="underline underline-offset-2 hover:text-ink">
 				All recent catalog changes →
 			</a>

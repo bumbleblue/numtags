@@ -1,9 +1,8 @@
 <script lang="ts">
 	import type { Tag } from '$lib/types';
 	import { isLocalId } from '$lib/library/db';
+	import { arrangerName, keyLabel, originLabel } from '$lib/format';
 	import NotationRenderer from '$lib/components/notation/NotationRenderer.svelte';
-	import OriginBadge from '$lib/components/OriginBadge.svelte';
-	import StatusBadge from '$lib/components/StatusBadge.svelte';
 
 	interface Props {
 		tag: Tag;
@@ -14,11 +13,23 @@
 	let { tag, eager = false }: Props = $props();
 
 	const local = $derived(isLocalId(tag.metadata.tag_id));
+	const unchecked = $derived(tag.metadata.status === 'auto-generated');
+
+	// One quiet line instead of "Label: value" rows. Four parts is the
+	// barbershop default, so only the exceptions say how many.
+	const meta = $derived(
+		[
+			local ? originLabel(tag.metadata.origin) : null,
+			arrangerName(tag.metadata.arranger) && `arr. ${arrangerName(tag.metadata.arranger)}`,
+			tag.metadata.original_key && keyLabel(tag.metadata.original_key),
+			tag.metadata.parts !== 4 && `${tag.metadata.parts} parts`,
+		].filter(Boolean),
+	);
 
 	// The preview is the expensive part of a card (a few hundred DOM nodes, a
 	// parsed tag, a ResizeObserver). Off-screen cards keep a same-sized
 	// placeholder until they come within a screen of the viewport.
-	let previewHost: HTMLAnchorElement | undefined = $state();
+	let previewHost: HTMLDivElement | undefined = $state();
 	let revealed = $state(false);
 	const showPreview = $derived(eager || revealed);
 
@@ -40,94 +51,60 @@
 		io.observe(previewHost);
 		return () => io.disconnect();
 	});
-
-	function getDifficultyColor(difficulty: string) {
-		switch (difficulty) {
-			case 'Easy':
-				return 'border-success text-success';
-			case 'Medium':
-				return 'border-note text-note';
-			case 'Hard':
-				return 'border-danger text-danger';
-			default:
-				return 'border-paper-3 text-ink-muted';
-		}
-	}
 </script>
 
-<div class="card-bg rounded border p-4 sm:p-6 hover:border-ink-muted transition-colors duration-200">
-	<div class="space-y-4">
-		<!-- Header: the number is the identity, JD-style -->
-		<div>
-			<h3 class="text-lg font-semibold text-ink mb-1.5">
-				<a href="/tag/id/{tag.metadata.tag_id}" class="hover:underline underline-offset-4">
-					{tag.metadata.title}
-				</a>
-			</h3>
-			<div class="flex flex-wrap items-center gap-1.5">
-				<span class="inline-flex items-center border border-paper-3 rounded px-1.5 py-0.5 text-xs text-ink-muted">
-					{local ? 'yours' : `#${tag.metadata.tag_id}`}
-				</span>
-				<span
-					class="inline-flex items-center border rounded px-1.5 py-0.5 text-xs {getDifficultyColor(
-						tag.metadata.difficulty,
-					)}"
-				>
-					{tag.metadata.difficulty}
-				</span>
-				{#if local}
-					<OriginBadge origin={tag.metadata.origin ?? 'authored'} />
-				{/if}
-				<StatusBadge status={tag.metadata.status} />
-			</div>
-		</div>
-
-		<!-- Metadata -->
-		<div class="space-y-1.5">
-			<div class="flex items-center text-sm text-ink-muted">
-				<span class="font-medium">Arranger:</span>
-				<span class="ml-1">{tag.metadata.arranger}</span>
-			</div>
-
-			<div class="flex items-center text-sm text-ink-muted">
-				<span class="font-medium">Parts:</span>
-				<span class="ml-1">{tag.metadata.parts} part{tag.metadata.parts === 1 ? '' : 's'}</span>
-				{#if tag.metadata.original_key}
-					<span class="ml-3 font-medium">Key:</span>
-					<span class="ml-1 font-mono">{tag.metadata.original_key}</span>
-				{/if}
-			</div>
-
-			{#if tag.metadata.lyrics}
-				<div class="text-sm text-ink-muted truncate">
-					<span class="italic">“{tag.metadata.lyrics}”</span>
-				</div>
-			{/if}
-		</div>
-
-		<!-- Preview: first measures, lyrics hidden (NotationRenderer maxMeasures).
-		     Fixed height so the placeholder → preview swap never shifts the grid. -->
-		<a
-			href="/tag/id/{tag.metadata.tag_id}"
-			bind:this={previewHost}
-			class="block rounded overflow-hidden h-[150px]"
-			aria-label="Open {tag.metadata.title}"
+<!-- The whole card is one link: the title's ::after stretches over it, so
+     the accessible name stays the title rather than the card's contents. -->
+<article class="relative isolate border border-paper-3 rounded p-4 sm:p-5 hover:border-ink-muted transition-colors">
+	<h3 class="flex items-baseline gap-2 text-lg font-semibold leading-snug text-ink-bright">
+		<span
+			class="id-chip text-xs"
+			class:unchecked
+			title={unchecked ? 'Converted by a script, not yet checked by a person' : undefined}
 		>
-			{#if showPreview}
-				<NotationRenderer body={tag.content} mode="wrapped" maxMeasures={3} fontScale={0.7} />
-			{:else}
-				<div class="h-full rounded-sm border border-paper-3 bg-paper-0" aria-hidden="true"></div>
-			{/if}
-		</a>
+			{local ? 'yours' : `#${tag.metadata.tag_id}`}{#if unchecked}<span class="sr-only">, auto-generated</span>{/if}
+		</span>
+		<a href="/tag/id/{tag.metadata.tag_id}" class="card-link min-w-0">{tag.metadata.title}</a>
+	</h3>
 
-		<!-- Actions -->
-		<div class="flex">
-			<a
-				href="/tag/id/{tag.metadata.tag_id}"
-				class="btn-secondary text-sm flex-1 text-center min-h-[44px] flex items-center justify-center"
-			>
-				View tag
-			</a>
-		</div>
+	{#if meta.length > 0}
+		<p class="mt-1.5 text-sm text-ink-muted">
+			{#each meta as item, i (i)}{#if i > 0}{' · '}{/if}<span class="whitespace-nowrap">{item}</span>{/each}
+		</p>
+	{/if}
+
+	{#if tag.metadata.lyrics}
+		<p class="mt-1 text-sm italic text-lyric/80 truncate">{tag.metadata.lyrics}</p>
+	{/if}
+
+	<!-- Preview: first measures, lyrics hidden (NotationRenderer maxMeasures).
+	     Fixed height so the placeholder → preview swap never shifts the grid. -->
+	<div bind:this={previewHost} class="mt-4 h-[150px] overflow-hidden" aria-hidden="true">
+		{#if showPreview}
+			<NotationRenderer body={tag.content} mode="wrapped" maxMeasures={3} fontScale={0.7} />
+		{:else}
+			<div class="h-full rounded border border-paper-3"></div>
+		{/if}
 	</div>
-</div>
+</article>
+
+<style>
+	/* Above the preview's positioned cells; `isolate` on the card keeps
+	   this z-index from competing with anything outside it. */
+	.card-link::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: 10;
+		border-radius: 2px;
+	}
+
+	.card-link:focus-visible {
+		outline: none;
+	}
+
+	.card-link:focus-visible::after {
+		outline: 2px solid var(--ink);
+		outline-offset: 2px;
+	}
+</style>

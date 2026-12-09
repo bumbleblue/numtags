@@ -1,7 +1,7 @@
 {
   "name": "numtags",
   "short_name": "numtags",
-  "description": "Barbershop tags in numeric notation \u2014 browse, import, and write your own",
+  "description": "Barbershop tags written in numbers. Browse the catalog, import a file or write your own.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#151515",

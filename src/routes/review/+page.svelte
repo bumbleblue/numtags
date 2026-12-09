@@ -16,6 +16,7 @@
 	import { page } from '$app/state';
 	import { env } from '$env/dynamic/public';
 	import { onMount } from 'svelte';
+	import { originLabel } from '$lib/format';
 	import NotationRenderer from '$lib/components/notation/NotationRenderer.svelte';
 	import SourceEditor from '$lib/components/notation/SourceEditor.svelte';
 	import { clearDraft, getDraft, setDraft, type Draft } from '$lib/draft';
@@ -125,9 +126,9 @@
 	const canPublish = $derived(Boolean(serviceUrl) && online);
 	const publishUnavailableReason = $derived(
 		!serviceUrl
-			? 'Publishing needs the catalog service (not configured)'
+			? "Publishing needs the catalog service, which isn't set up on this server"
 			: !online
-				? "You're offline — save a private copy now, publish later"
+				? "You're offline. Save a private copy now and publish later"
 				: '',
 	);
 	const beatWarnings = $derived(beatMismatchWarnings(parsed));
@@ -264,7 +265,7 @@
 
 	beforeNavigate(({ cancel }) => {
 		if (dirty && !saving && !publishing) {
-			if (!confirm('You have unsaved changes — leave anyway? (The draft is kept for this session.)'))
+			if (!confirm('Leave with unsaved changes? The draft stays available until you close this tab.'))
 				cancel();
 		}
 	});
@@ -400,7 +401,7 @@
 				});
 				if (res.status === 409) {
 					publishError =
-						'This tag changed since you loaded it — reload & re-apply your edit. Your version is saved as a private copy in your library.';
+						'Someone changed this tag while you were editing. Reload it and make your edit again; your version is saved as a private copy in your library.';
 					return;
 				}
 				if (!res.ok) throw new Error(`the catalog service answered ${res.status}`);
@@ -425,7 +426,7 @@
 				await goto(`/tag/id/${safetyId}`);
 			}
 		} catch (e) {
-			publishError = `Couldn't publish — ${message(e)}. Your work is saved in your library; try again later.`;
+			publishError = `Couldn't publish (${message(e)}). Your work is saved in your library, so you can try again later.`;
 		} finally {
 			publishing = false;
 		}
@@ -446,17 +447,19 @@
 	}}
 />
 
-<div class="max-w-6xl mx-auto space-y-4">
+<div class="max-w-6xl space-y-4">
 	<header class="flex items-baseline justify-between gap-3 flex-wrap">
 		<h1 class="text-2xl sm:text-3xl font-bold text-ink-bright">Review &amp; edit</h1>
 		{#if loaded && draft}
 			<p class="text-sm text-ink-muted">
 				{#if isCatalogEdit}
-					editing catalog tag #{draft.editing?.id}
+					Editing catalog tag #{draft.editing?.id}
 				{:else if draft.editing?.kind === 'local'}
-					editing your tag #{draft.editing.id}
+					Editing one of your tags
 				{:else}
-					{draft.tag.metadata.origin === 'authored' ? 'new tag' : draft.tag.metadata.origin}
+					{draft.tag.metadata.origin === 'authored'
+						? 'New tag'
+						: `New tag ${originLabel(draft.tag.metadata.origin)?.replace(/^From/, 'from') ?? ''}`}
 				{/if}
 			</p>
 		{/if}
@@ -466,8 +469,8 @@
 		<p class="text-ink-muted py-8 text-center">Loading draft…</p>
 	{:else if notFound}
 		<div class="text-center py-12 space-y-3">
-			<p class="text-ink">That tag doesn't exist or was removed.</p>
-			<a href="/import" class="btn-primary inline-block">Start an import</a>
+			<p class="text-ink">That tag doesn't exist.</p>
+			<a href="/import" class="btn-primary inline-block">Add a tag</a>
 		</div>
 	{:else if draft}
 		<!-- import-warning banner (§6.5) -->
@@ -484,11 +487,11 @@
 		{#if isImageImport}
 			<div class="border border-warning rounded p-3 bg-paper-1 text-sm space-y-2">
 				<p class="font-medium text-warning">
-					Converted from an image — check carefully.
+					Converted from an image, so check it carefully.
 					{#if confidence !== undefined}
 						Confidence: {Math.round(confidence * 100)}%.
 					{/if}
-					Voice assignment (Tenor vs Lead) is the usual suspect.
+					The usual mistake is a swapped tenor and lead.
 				</p>
 				{#if draft.sourceImage}
 					<details>
@@ -506,21 +509,17 @@
 		{/if}
 
 		<!-- mobile: the input and the preview toggle (desktop shows both) -->
-		<div class="lg:hidden inline-flex rounded border border-paper-3 overflow-hidden" role="tablist" aria-label="Editor view">
+		<div class="lg:hidden flex border-b border-paper-2" role="tablist" aria-label="Editor view">
 			<button
 				role="tab"
 				aria-selected={view === 'edit'}
-				class="px-4 min-h-[44px] text-sm {view === 'edit'
-					? 'bg-accent text-paper-0 font-medium'
-					: 'bg-paper-1 text-ink'}"
+				class="tab-btn"
 				onclick={() => (view = 'edit')}>Input</button
 			>
 			<button
 				role="tab"
 				aria-selected={view === 'preview'}
-				class="px-4 min-h-[44px] text-sm {view === 'preview'
-					? 'bg-accent text-paper-0 font-medium'
-					: 'bg-paper-1 text-ink'}"
+				class="tab-btn"
 				onclick={() => (view = 'preview')}>Preview</button
 			>
 		</div>
@@ -529,21 +528,17 @@
 		<div class="lg:grid lg:grid-cols-2 lg:gap-4 lg:items-start space-y-4 lg:space-y-0">
 			<!-- input pane: source ⟷ metadata tabs, errors live here -->
 			<div class="space-y-3 {view === 'preview' ? 'hidden lg:block' : ''}">
-				<div class="inline-flex rounded border border-paper-3 overflow-hidden" role="tablist">
+				<div class="flex border-b border-paper-2" role="tablist" aria-label="Edit">
 					<button
 						role="tab"
 						aria-selected={tab === 'source'}
-						class="px-4 min-h-[44px] text-sm {tab === 'source'
-							? 'bg-accent text-paper-0 font-medium'
-							: 'bg-paper-1 text-ink'}"
+						class="tab-btn"
 						onclick={() => (tab = 'source')}>Notation source</button
 					>
 					<button
 						role="tab"
 						aria-selected={tab === 'details'}
-						class="px-4 min-h-[44px] text-sm {tab === 'details'
-							? 'bg-accent text-paper-0 font-medium'
-							: 'bg-paper-1 text-ink'}"
+						class="tab-btn"
 						onclick={() => (tab = 'details')}>Details</button
 					>
 				</div>
@@ -557,10 +552,10 @@
 						onnormalize={normalizeBody}
 					/>
 					<p class="text-xs text-ink-muted">
-						Notes and measures only — voices top-to-bottom: Tenor, Lead, Baritone, Bass.
-						Whitespace is cosmetic; <code class="font-mono">|</code> marks measures. Lyrics are
-						typed under the notes in the preview (pasting a full tag with lyric lines
-						still works — they move into the lyric editor).
+						Notes and barlines only, one line per voice: tenor, lead, baritone, bass. Spacing
+						doesn't matter, and <code class="font-mono">|</code> marks a measure. Type the lyrics
+						under the notes in the preview. If you paste a whole tag with its lyric line, the
+						lyrics move there by themselves.
 					</p>
 				{:else}
 					<section class="card-bg border rounded p-4 grid gap-4 sm:grid-cols-2">
@@ -589,16 +584,16 @@
 							<textarea class="search-input !py-2 mt-1" rows="2" bind:value={meta.lyrics} oninput={touch}></textarea>
 						</label>
 						<label class="block text-sm text-ink sm:col-span-2">
-							Comments
+							Notes
 							<textarea class="search-input !py-2 mt-1" rows="2" bind:value={meta.comments} oninput={touch}></textarea>
 						</label>
 						{#if draft?.tag.metadata.status === 'auto-generated'}
 							<label class="flex items-start gap-2 text-sm text-ink sm:col-span-2 border-t border-paper-3 pt-3">
 								<input type="checkbox" class="mt-0.5" bind:checked={markChecked} onchange={touch} />
 								<span>
-									This tag was converted automatically from its source file.
-									<strong class="text-ink-bright">Mark as checked</strong> — I compared it against the
-									source and fixed what was wrong.
+									A script converted this tag from its source file.
+									<strong class="text-ink-bright">Mark as checked.</strong> I compared it with the
+									original and fixed what was wrong.
 								</span>
 							</label>
 						{/if}
@@ -619,8 +614,8 @@
 					/>
 					<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 						<p class="text-xs text-ink-muted">
-							Type lyrics under the notes — <kbd class="font-mono">Tab</kbd> continues a word
-							(adds the hyphen), <kbd class="font-mono">Space</kbd> starts the next word.
+							Type lyrics under the notes. <kbd class="font-mono">Tab</kbd> continues a word (it
+							adds the hyphen) and <kbd class="font-mono">Space</kbd> starts the next one.
 						</p>
 						<button class="text-xs text-accent underline min-h-[44px]" onclick={addLyricRow}>
 							+ alternate lyric row
@@ -645,7 +640,7 @@
 						value={meta.original_key}
 						onchange={(e) => changeKey(e.currentTarget.value)}
 					>
-						<option value="">—</option>
+						<option value="">Not set</option>
 						{#if meta.original_key && !KEY_NAMES.includes(meta.original_key) && !KEY_NAMES.map((k) => k + 'm').includes(meta.original_key)}
 							<option value={meta.original_key}>{meta.original_key}</option>
 						{/if}
@@ -659,8 +654,8 @@
 				</label>
 				<span class="text-xs text-ink-muted">
 					{draft.score
-						? 'changing the key re-encodes the notation from the imported score'
-						: 'sets the original key (metadata only)'}
+						? 'Changing the key rewrites the notation from the imported score.'
+						: "Only records the original key. The notation doesn't change."}
 				</span>
 			</div>
 			<div class="flex flex-wrap gap-x-4 gap-y-2">
@@ -709,12 +704,12 @@
 			</div>
 			{#if canPublish}
 				<label class="block text-sm text-ink max-w-xs">
-					Your name (for the catalog commit)
+					Your name, shown in the tag's history
 					<input type="text" maxlength="80" class="search-input !py-2 mt-1" bind:value={editorName} placeholder="anonymous" />
 				</label>
 				<p class="text-xs text-ink-muted">
-					Catalog tags are CC0; publishing affirms this is a faithful translation. Your work is
-					also kept in your private library before anything is sent.
+					Catalog tags are public domain (CC0). Publishing means you confirm this is a faithful
+					copy of an existing tag. A private copy is saved on this device before anything is sent.
 				</p>
 			{/if}
 		</section>
@@ -747,16 +742,16 @@
 							target="_blank"
 							rel="noopener"
 							class="underline underline-offset-2 hover:text-ink-bright">CC0</a
-						> — free for anyone to use, share, and change, no credit required.
+						>. Anyone can use, share and change it without asking or giving credit.
 					</p>
 					<p>
-						By publishing you affirm that this is a <strong>faithful translation</strong> of an
-						existing tag into numeric notation (not someone's restricted arrangement passed off
-						as free), and you dedicate your contribution to the public domain.
+						By publishing, you affirm that this is a <strong>faithful translation</strong> of an
+						existing tag into numbers, not someone's restricted arrangement passed off as free.
+						You also dedicate your contribution to the public domain.
 					</p>
 					<p class="text-ink-muted">
-						You'll only be asked once. Edits are public, attributed to the name you enter, and
-						always revertable.
+						You'll only see this once. Edits are public, signed with the name you enter, and can
+						always be reverted.
 					</p>
 				</div>
 				<div class="flex flex-wrap justify-end gap-2">
@@ -764,7 +759,7 @@
 						Cancel
 					</button>
 					<button class="btn-primary min-h-[44px]" onclick={affirmAndPublish}>
-						I affirm — publish
+						Affirm and publish
 					</button>
 				</div>
 			</div>

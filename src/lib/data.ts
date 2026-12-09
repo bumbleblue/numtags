@@ -8,7 +8,7 @@
  * IndexedDB read leaves the cached locals as-is (§7.1: quiet failure, never
  * an error page).
  */
-import type { Tag, SearchFilters, SearchResult } from './types';
+import type { Tag, TagMetadata, SearchFilters, SearchResult } from './types';
 import Fuse from 'fuse.js';
 import { allTags } from './generated-tags';
 import { browser } from '$app/environment';
@@ -49,6 +49,16 @@ export function getCachedLocalTags(): Tag[] {
 }
 
 /* ── Search (Fuse over the union) ────────────────────────────────────── */
+
+/**
+ * A person has vouched for this tag: either they ticked "Mark as checked"
+ * in review (`checked`) or they wrote it (no status — hand-made catalog
+ * tags and everything in your private library). Only the script's
+ * machine conversions (`auto-generated`) are unchecked.
+ */
+export function isChecked(metadata: TagMetadata): boolean {
+  return metadata.status !== 'auto-generated';
+}
 
 export function initializeSearch(): void {
   fuse = new Fuse(unionTags(), {
@@ -91,6 +101,10 @@ export function searchTags(filters: SearchFilters): SearchResult[] {
 
   if (filters.parts && filters.parts.length > 0) {
     results = results.filter((r) => filters.parts!.includes(r.item.metadata.parts));
+  }
+
+  if (filters.checkedOnly) {
+    results = results.filter((r) => isChecked(r.item.metadata));
   }
 
   return results;

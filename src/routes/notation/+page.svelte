@@ -1,256 +1,283 @@
+<script lang="ts">
+	import NotationRenderer from '$lib/components/notation/NotationRenderer.svelte';
+
+	const SECTIONS = [
+		{ id: 'why-numeric', label: 'Why numbers?' },
+		{ id: 'how-it-works', label: 'How it works' },
+		{ id: 'which-note', label: 'Which note is it?' },
+		{ id: 'rhythm', label: 'Rhythm' },
+		{ id: 'typing', label: 'Typing a tag' },
+		{ id: 'layout', label: 'Layout' },
+		{ id: 'example', label: 'Example' },
+		{ id: 'glossary', label: 'Glossary' },
+	];
+
+	const DEGREES = ['Do', 'Re', 'Mi', 'Fa', 'So', 'La', 'Ti'];
+
+	// The spec's worked example (§3.4), exactly as it would be typed and stored.
+	const EXAMPLE = `3 - 3 - | 4 ~4 3 - |
+1 - 1 - | 1 ~7, 1 - |
+5, - b7, - | 6, ~5, 5, - |
+1, - 5, - | 4, ~2, 1, - |
+My _ town, _ my _ town.`;
+
+	// …and realized as letter names. Presentation only, so real glyphs.
+	const IN_C = `E - E - | F ~F E - |
+C - C - | C ~B C - |
+G - ♭B - | A ~G G - |
+C - G - | F ~D C - |`;
+
+	const IN_F = `A - A - | ♭B ~♭B A - |
+F - F - | F ~E F - |
+C - ♭E - | D ~C C - |
+F - C - | ♭B ~G F - |`;
+</script>
+
 <svelte:head>
-  <title>Notation System - numtags</title>
-  <meta name="description" content="Learn how the numeric notation system works for barbershop tags" />
+	<title>Notation guide - numtags</title>
+	<meta name="description" content="How to read and write barbershop tags in numeric notation" />
 </svelte:head>
 
-<div class="max-w-4xl mx-auto space-y-8">
-  <!-- Hero Section -->
-  <div class="text-center">
-    <h1 class="text-4xl font-bold text-ink mb-4">Notation System</h1>
-    <p class="text-xl text-ink-muted">
-      A guide to reading and writing barbershop tags in numeric notation
-    </p>
-    <p class="text-xl text-ink-muted">
-      Version 2.0.0
-    </p>
-  </div>
+<div class="lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-12">
+	<!-- On desktop the contents stay in view beside the text. -->
+	<nav aria-label="On this page" class="mb-10 lg:mb-0 lg:sticky lg:top-8 lg:self-start lg:pt-2">
+		<p class="text-sm text-ink-muted">On this page</p>
+		<ol class="mt-2 grid grid-cols-2 gap-x-4 lg:grid-cols-1 text-sm">
+			{#each SECTIONS as s (s.id)}
+				<li>
+					<a
+						href="#{s.id}"
+						class="inline-flex min-h-[36px] items-center text-ink-muted hover:text-ink underline-offset-2 hover:underline"
+						>{s.label}</a
+					>
+				</li>
+			{/each}
+		</ol>
+	</nav>
 
-  <!-- Table of Contents -->
-  <div class="bg-paper-2 border border-accent rounded shadow-sm p-6">
-    <h2 class="text-xl font-semibold text-ink mb-4 flex items-center">
-      Table of Contents
-    </h2>
-    <nav class="space-y-2">
-      <a href="#why-numeric" class="block text-ink-bright hover:text-accent hover:bg-paper-1 px-3 py-2 rounded transition-all duration-200">
-        <span class="text-accent">•</span> Why use numeric notation?
-      </a>
-      <a href="#how-it-works" class="block text-ink-bright hover:text-accent hover:bg-paper-1 px-3 py-2 rounded transition-all duration-200">
-        <span class="text-accent">•</span> How does it work?
-      </a>
-      <a href="#which-note" class="block text-ink-bright hover:text-accent hover:bg-paper-1 px-3 py-2 rounded transition-all duration-200">
-        <span class="text-accent">•</span> Which note is it?
-      </a>
-      <a href="#rhythm" class="block text-ink-bright hover:text-accent hover:bg-paper-1 px-3 py-2 rounded transition-all duration-200">
-        <span class="text-accent">•</span> Rhythm
-      </a>
-      <a href="#typing" class="block text-ink-bright hover:text-accent hover:bg-paper-1 px-3 py-2 rounded transition-all duration-200">
-        <span class="text-accent">•</span> Typing a tag
-      </a>
-      <a href="#layout" class="block text-ink-bright hover:text-accent hover:bg-paper-1 px-3 py-2 rounded transition-all duration-200">
-        <span class="text-accent">•</span> Layout
-      </a>
-      <a href="#example" class="block text-ink-bright hover:text-accent hover:bg-paper-1 px-3 py-2 rounded transition-all duration-200">
-        <span class="text-accent">•</span> Example
-      </a>
-      <a href="#glossary" class="block text-ink-bright hover:text-accent hover:bg-paper-1 px-3 py-2 rounded transition-all duration-200">
-        <span class="text-accent">•</span> Glossary
-      </a>
-    </nav>
-  </div>
+	<article class="prose-page">
+		<h1>Reading numeric notation</h1>
+		<p class="lead">How to read a barbershop tag written in numbers, and how to type one.</p>
+		<p class="text-sm text-ink-muted">Notation version 2.0.0</p>
 
-  <!-- Why use numeric notation? -->
-  <div id="why-numeric" class="card-bg rounded shadow-sm border p-6">
-    <h2 class="text-2xl font-semibold text-ink mb-4">Why use numeric notation?</h2>
-    <p class="text-ink-muted mb-4">
-      Numeric notation is an attempt to simplify music notation. Barbershop music is hard enough to sing, if we can abstract away some notation and save mental load while reading music, maybe we can spend more time singing.
-    </p>
-    <p class="text-ink-muted">
-      Many of the decisions are made to be clear and concise, even when it breaks with some musical tradition.
-    </p>
-  </div>
+		<h2 id="why-numeric">Why numbers?</h2>
+		<p>
+			Numeric notation is an attempt to make music notation simpler. Barbershop is hard enough to
+			sing; if we can take some of the notation away and save mental load while reading, maybe we
+			can spend more time singing.
+		</p>
+		<p>Where clarity and musical tradition disagree, this notation picks clarity.</p>
 
-  <!-- How does it work? -->
-  <div id="how-it-works" class="card-bg rounded shadow-sm border p-6">
-    <h2 class="text-2xl font-semibold text-ink mb-4">How does it work?</h2>
-    <p class="text-ink-muted mb-4">
-      numtags uses a movable-Do system: numbers represent scale degrees relative to the tonic, so the same notation works in any key.
-    </p>
+		<h2 id="how-it-works">How it works</h2>
+		<p>
+			numtags uses movable Do. Each number is a scale degree counted from the tonic, so the same page
+			works in any key.
+		</p>
+		<!-- Laid out like the notation itself: a row of degrees over a lyric line. -->
+		<div
+			class="grid grid-cols-7 max-w-sm font-mono text-center"
+			role="img"
+			aria-label="Scale degrees 1 to 7: Do, Re, Mi, Fa, So, La, Ti"
+		>
+			{#each DEGREES as name, i (name)}
+				<div>
+					<div class="text-xl font-bold text-ink-bright">{i + 1}</div>
+					<div class="text-sm font-bold text-lyric">{name}</div>
+				</div>
+			{/each}
+		</div>
+		<p>
+			1 is the root of the key, 5 is its fifth, and so on. Pick a pitch for 1 that suits the group
+			and the rest follows.
+		</p>
 
-    <div class="bg-paper-2 rounded p-4 mb-4">
-      <pre class="tag-notation text-sm">
-1 = Root (Do)
-2 = Second (Re)
-3 = Third (Mi)
-4 = Fourth (Fa)
-5 = Fifth (So)
-6 = Sixth (La)
-7 = Seventh (Ti)
-      </pre>
-    </div>
+		<h2 id="which-note">Which note is it?</h2>
+		<p>
+			For a higher or lower octave, add <code>'</code> (up) or <code>,</code> (down) after the
+			number, once per octave. Stack them for two octaves: <code>5''</code> or <code>5,,</code>.
+			numtags draws them as dots above or below the digit.
+		</p>
+		<p>
+			Octaves count from the key, not from the previous note. In the key of C4,
+			<code>5, 5'</code> means <code>G3 G5</code>, not <code>G3 G4</code>.
+		</p>
+		<p>
+			Sharps and flats go in front of the number, as <code>#2</code> or <code>b3</code>, and show up
+			as ♯2 and ♭3. Those two are the same note. If the previous note was <code>#2</code>, the next
+			one stays <code>#2</code>; otherwise we spell it whichever way makes more sense against the
+			chord or the key.
+		</p>
+		<p>
+			Every note carries its own sharp or flat, every time. Three sharp twos are
+			<code>#2 #2 #2</code>, not <code>#2 2 2</code>. That makes the natural sign (♮) unnecessary,
+			so there isn't one.
+		</p>
 
-    <p class="text-ink-muted">
-      This system works in any key signature, making it incredibly flexible for different vocal ranges and arrangements.
-    </p>
-  </div>
+		<h2 id="rhythm">Rhythm</h2>
+		<p>
+			The notation is a beat grid, not an engraving. Each symbol is one cell, roughly one beat (a
+			quarter note). It's loose on purpose, a memory aid for singers who half-know the tune
+			already, so a measure's beats don't have to add up to the time signature. The pitches and the
+			shape of the line have to be right. The exact rhythm is the singer's job.
+		</p>
+		<p>
+			A <code>|</code> marks a measure boundary. A <code>-</code> holds the previous note for one
+			more beat, so <code>3 - -</code> is three beats. It's the only hold symbol. Earlier versions
+			had a longer dash for a half-note hold, and that's gone.
+		</p>
+		<p>
+			Faster notes get a slash: <code>3/</code> is an eighth, <code>3//</code> a sixteenth. Two fast
+			notes are two cells (<code>6/ 5/</code>), never one. <code>3.</code> is dotted, half as long
+			again, and <code>0</code> is a rest.
+		</p>
+		<p>
+			<code>~4</code> ties the note to the beat before it. Same pitch, same syllable, no new attack,
+			drawn with a tie arc. <code>X</code> is a posted note: hold it until the director cuts you
+			off, and stop counting.
+		</p>
 
-  <!-- Which note is it? -->
-  <div id="which-note" class="card-bg rounded shadow-sm border p-6">
-    <h2 class="text-2xl font-semibold text-ink mb-4">Which note is it?</h2>
-    <p class="text-ink-muted mb-4">
-      To indicate a higher or lower octave, add <code class="bg-paper-2 px-1 rounded">'</code> (up) or <code class="bg-paper-2 px-1 rounded">,</code> (down) after the number — once per octave. numtags shows these as dots above or below the digit. Octaves are understood in relation to the key, not relative to the previous note: <code class="bg-paper-2 px-1 rounded">5, 5'</code> in the key of C4 means <code class="bg-paper-2 px-1 rounded">G3 G5</code>, not <code class="bg-paper-2 px-1 rounded">G3 G4</code>. Stack them for two octaves: <code class="bg-paper-2 px-1 rounded">5''</code> or <code class="bg-paper-2 px-1 rounded">5,,</code>.
-    </p>
-    <p class="text-ink-muted mb-4">
-      Flats and sharps are written in front of the number as <code class="bg-paper-2 px-1 rounded">b</code> and <code class="bg-paper-2 px-1 rounded">#</code> — <code class="bg-paper-2 px-1 rounded">#2</code> or <code class="bg-paper-2 px-1 rounded">b3</code>, shown as ♯2 and ♭3. Of course, <code class="bg-paper-2 px-1 rounded">#2</code> and <code class="bg-paper-2 px-1 rounded">b3</code> are the same note. Numeric notation tries to keep it clear - if the previous note was <code class="bg-paper-2 px-1 rounded">#2</code>, we keep using <code class="bg-paper-2 px-1 rounded">#2</code>. Otherwise we choose the one that best explains the note in relation to the chord or the key. Every note is spelled explicitly every time: three sharp-twos are <code class="bg-paper-2 px-1 rounded">#2 #2 #2</code> (not <code class="bg-paper-2 px-1 rounded">#2 2 2</code>). This also means that the symbol ♮ (natural) is no longer needed, breaking with musical tradition.
-    </p>
-  </div>
+		<h2 id="typing">Typing a tag</h2>
+		<p>
+			What you type is what's stored. The notation is plain ASCII, so any keyboard and any text
+			editor will do. numtags draws the ♯ and ♭ signs, octave dots and tie arcs when it shows a tag,
+			so there are no special characters to hunt for.
+		</p>
+		<p>
+			In the voice lines, spacing is cosmetic. One space or five, the beats come out the same, and
+			the editor's preview lines them up as you type.
+		</p>
 
-  <!-- Rhythm -->
-  <div id="rhythm" class="card-bg rounded shadow-sm border p-6">
-    <h2 class="text-2xl font-semibold text-ink mb-4">Rhythm</h2>
-    <p class="text-ink-muted mb-4">
-      The notation is a beat grid, not an engraving: each symbol is one cell, read as roughly one beat (a quarter note). It is intentionally loose — a memory aid for singers who already half-know the tune — so beats need not sum exactly to the time signature. Get the pitches and contour right; precise rhythm is the reader's job.
-    </p>
-    <p class="text-ink-muted mb-4">
-      A <code class="bg-paper-2 px-1 rounded">|</code> marks a measure boundary. <code class="bg-paper-2 px-1 rounded">-</code> holds the previous note one more beat — repeat it for longer holds (<code class="bg-paper-2 px-1 rounded">3 - -</code> is three beats). It is the only hold symbol: earlier versions used a longer dash for a half-note hold; that distinction is gone.
-    </p>
-    <p class="text-ink-muted mb-4">
-      Faster notes get a slash: <code class="bg-paper-2 px-1 rounded">3/</code> is an eighth, <code class="bg-paper-2 px-1 rounded">3//</code> a sixteenth — and two fast notes are two cells (<code class="bg-paper-2 px-1 rounded">6/ 5/</code>), never packed into one. <code class="bg-paper-2 px-1 rounded">3.</code> is dotted (add one half). <code class="bg-paper-2 px-1 rounded">0</code> is a rest. <code class="bg-paper-2 px-1 rounded">~4</code> ties the note to the previous beat — same pitch and syllable, no re-attack — shown with a tie arc. <code class="bg-paper-2 px-1 rounded">X</code> is a posted note: hold until the director cuts, no beat-counting required.
-    </p>
-  </div>
+		<h2 id="layout">Layout</h2>
+		<p>
+			As in all barbershop music, the voices run top to bottom: tenor, lead, baritone, bass. The
+			lyrics go on a line below them.
+		</p>
+		<p>
+			In the lyric line, a space moves to the next beat and <code>_</code> marks a beat with no new
+			syllable, a held note or a rest. A hyphen splits a word across beats, so
+			<code>slee-py</code> is two.
+		</p>
+		<p>
+			Four voice lines and their lyrics make a staff. Long tags use several staffs with a blank line
+			between them. Beats before the first <code>|</code> are a pickup and sit just before the first
+			full measure.
+		</p>
+		<p>
+			On a tag's page you can switch between wrapped systems, which scroll down like printed choral
+			music, and one long line that you swipe sideways.
+		</p>
 
-  <!-- Typing a tag -->
-  <div id="typing" class="card-bg rounded shadow-sm border p-6">
-    <h2 class="text-2xl font-semibold text-ink mb-4">Typing a tag</h2>
-    <p class="text-ink-muted mb-4">
-      What you type is what's stored: the notation is plain ASCII you can write on any keyboard, in any editor. The pretty marks — ♯ and ♭ signs, octave dots, tie arcs — are drawn by numtags when it displays a tag. There are no special characters to hunt for.
-    </p>
-    <p class="text-ink-muted">
-      Spacing between symbols is cosmetic: only the symbols themselves, <code class="bg-paper-2 px-1 rounded">|</code> boundaries, and the lyric line's cells carry meaning. The live preview in the editor shows the beat grid snapping into alignment as you type.
-    </p>
-  </div>
+		<h2 id="example">Example</h2>
+		<p>Typed, as four voice lines and a lyric line:</p>
+		<pre>{EXAMPLE}</pre>
+		<p>As numtags shows it:</p>
+		<NotationRenderer body={EXAMPLE} mode="wrapped" />
+		<p>With letter names, in C and in F:</p>
+		<div class="grid gap-4 sm:grid-cols-2">
+			<div>
+				<p class="text-sm text-ink-muted">In C</p>
+				<pre class="mt-1">{IN_C}</pre>
+			</div>
+			<div>
+				<p class="text-sm text-ink-muted">In F</p>
+				<pre class="mt-1">{IN_F}</pre>
+			</div>
+		</div>
 
-  <!-- Layout -->
-  <div id="layout" class="card-bg rounded shadow-sm border p-6">
-    <h2 class="text-2xl font-semibold text-ink mb-4">Layout</h2>
-    <p class="text-ink-muted mb-4">
-      As with all barbershop music, the order of the voices (from top row to bottom row) is tenor, lead, baritone, bass.
-    </p>
-    <p class="text-ink-muted mb-4">
-      The lyrics go on a line below the four voices. In the lyric line, a space advances to the next beat, <code class="bg-paper-2 px-1 rounded">_</code> marks a beat with no new syllable (a held note or a rest), and a hyphen splits a word across consecutive beats: <code class="bg-paper-2 px-1 rounded">slee-py</code> is two beats.
-    </p>
-    <p class="text-ink-muted mb-4">
-      Four voice lines plus their lyric line(s) make a staff; long tags use several staffs separated by a blank line. Beats before the first <code class="bg-paper-2 px-1 rounded">|</code> are a pickup — they tuck in just before the first full measure.
-    </p>
-    <p class="text-ink-muted">
-      On screen, a tag can be shown as wrapped systems (like printed choral music, scrolling down) or as one continuous line (swiping sideways) — toggle between them on any tag page.
-    </p>
-  </div>
-
-  <!-- Example -->
-  <div id="example" class="card-bg rounded shadow-sm border p-6">
-    <h2 class="text-2xl font-semibold text-ink mb-4">Example</h2>
-
-    <div class="space-y-6">
-      <div class="bg-paper-2 rounded p-4">
-        <pre class="tag-notation text-sm">
-Tenor:     3 - 3 - | 4 ~4 3 - |
-Lead:      1 - 1 - | 1 ~7, 1 - |
-Baritone:  5, - b7, - | 6, ~5, 5, - |
-Bass:      1, - 5, - | 4, ~2, 1, - |
-           "My town, my town."
-        </pre>
-      </div>
-
-      <div>
-        <h3 class="text-lg font-medium text-ink mb-3">In the key of C, this would be</h3>
-        <div class="bg-paper-2 rounded p-4 mb-4">
-          <pre class="tag-notation text-sm">
-Tenor:     E - E - | F ~F E - |
-Lead:      C - C - | C ~B C - |
-Baritone:  G - ♭B - | A ~G G - |
-Bass:      C - G - | F ~D C - |
-           "My town, my town."
-          </pre>
-        </div>
-      </div>
-
-      <div>
-        <h3 class="text-lg font-medium text-ink mb-3">In the key of F, this would be</h3>
-        <div class="bg-paper-2 rounded p-4">
-          <pre class="tag-notation text-sm">
-Tenor:     A - A - | ♭B ~♭B A - |
-Lead:      F - F - | F ~E F - |
-Baritone:  C - ♭E - | D ~C C - |
-Bass:      F - C - | ♭B ~G F - |
-           "My town, my town."
-          </pre>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Glossary -->
-  <div id="glossary" class="card-bg rounded shadow-sm border p-6">
-    <h2 class="text-2xl font-semibold text-ink mb-4">Glossary</h2>
-
-    <div class="overflow-x-auto">
-      <table class="w-full border-collapse">
-        <thead>
-          <tr class="border-b border-paper-3">
-            <th class="text-left py-2 px-4 font-semibold text-ink">You type</th>
-            <th class="text-left py-2 px-4 font-semibold text-ink">Shown as</th>
-            <th class="text-left py-2 px-4 font-semibold text-ink">Meaning</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr class="border-b border-paper-3">
-            <td class="py-2 px-4 font-mono text-ink-muted"><code class="bg-paper-2 px-1 rounded">4</code></td>
-            <td class="py-2 px-4 text-ink-muted">4</td>
-            <td class="py-2 px-4 text-ink-muted">fourth scale degree or "fa" in Solfège — one beat</td>
-          </tr>
-          <tr class="border-b border-paper-3">
-            <td class="py-2 px-4 font-mono text-ink-muted"><code class="bg-paper-2 px-1 rounded">b3</code> / <code class="bg-paper-2 px-1 rounded">#5</code></td>
-            <td class="py-2 px-4 text-ink-muted">♭3 / ♯5</td>
-            <td class="py-2 px-4 text-ink-muted">flat three / sharp five</td>
-          </tr>
-          <tr class="border-b border-paper-3">
-            <td class="py-2 px-4 font-mono text-ink-muted"><code class="bg-paper-2 px-1 rounded">5'</code> / <code class="bg-paper-2 px-1 rounded">5,</code></td>
-            <td class="py-2 px-4 text-ink-muted">dot above / below the 5</td>
-            <td class="py-2 px-4 text-ink-muted">octave up / down (stack for two: <code class="bg-paper-2 px-1 rounded">5''</code>, <code class="bg-paper-2 px-1 rounded">5,,</code>)</td>
-          </tr>
-          <tr class="border-b border-paper-3">
-            <td class="py-2 px-4 font-mono text-ink-muted"><code class="bg-paper-2 px-1 rounded">3/</code> / <code class="bg-paper-2 px-1 rounded">3//</code></td>
-            <td class="py-2 px-4 text-ink-muted">tick(s) under the 3</td>
-            <td class="py-2 px-4 text-ink-muted">eighth / sixteenth note</td>
-          </tr>
-          <tr class="border-b border-paper-3">
-            <td class="py-2 px-4 font-mono text-ink-muted"><code class="bg-paper-2 px-1 rounded">3.</code></td>
-            <td class="py-2 px-4 text-ink-muted">3·</td>
-            <td class="py-2 px-4 text-ink-muted">dotted note (add one half)</td>
-          </tr>
-          <tr class="border-b border-paper-3">
-            <td class="py-2 px-4 font-mono text-ink-muted"><code class="bg-paper-2 px-1 rounded">-</code></td>
-            <td class="py-2 px-4 text-ink-muted">-</td>
-            <td class="py-2 px-4 text-ink-muted">hold the previous note one more beat (repeat for longer)</td>
-          </tr>
-          <tr class="border-b border-paper-3">
-            <td class="py-2 px-4 font-mono text-ink-muted"><code class="bg-paper-2 px-1 rounded">0</code></td>
-            <td class="py-2 px-4 text-ink-muted">0</td>
-            <td class="py-2 px-4 text-ink-muted">a beat of rest</td>
-          </tr>
-          <tr class="border-b border-paper-3">
-            <td class="py-2 px-4 font-mono text-ink-muted"><code class="bg-paper-2 px-1 rounded">~4</code></td>
-            <td class="py-2 px-4 text-ink-muted">⁀4</td>
-            <td class="py-2 px-4 text-ink-muted">tie — continue the previous note across the beat/barline</td>
-          </tr>
-          <tr class="border-b border-paper-3">
-            <td class="py-2 px-4 font-mono text-ink-muted"><code class="bg-paper-2 px-1 rounded">X</code></td>
-            <td class="py-2 px-4 text-ink-muted">X</td>
-            <td class="py-2 px-4 text-ink-muted">posted — hold until the director cuts</td>
-          </tr>
-          <tr class="border-b border-paper-3">
-            <td class="py-2 px-4 font-mono text-ink-muted"><code class="bg-paper-2 px-1 rounded">|</code></td>
-            <td class="py-2 px-4 text-ink-muted">|</td>
-            <td class="py-2 px-4 text-ink-muted">measure boundary</td>
-          </tr>
-          <tr>
-            <td class="py-2 px-4 font-mono text-ink-muted"><code class="bg-paper-2 px-1 rounded">_</code></td>
-            <td class="py-2 px-4 text-ink-muted">(blank)</td>
-            <td class="py-2 px-4 text-ink-muted">lyric line only: a beat with no new syllable</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-
+		<h2 id="glossary">Glossary</h2>
+		<div class="overflow-x-auto">
+			<table class="glossary">
+				<thead>
+					<tr>
+						<th>You type</th>
+						<th>Shown as</th>
+						<th>Meaning</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr>
+						<td><code>4</code></td>
+						<td>4</td>
+						<td>the fourth scale degree (fa), one beat</td>
+					</tr>
+					<tr>
+						<td><code>b3</code> / <code>#5</code></td>
+						<td>♭3 / ♯5</td>
+						<td>flat three / sharp five</td>
+					</tr>
+					<tr>
+						<td><code>5'</code> / <code>5,</code></td>
+						<td>dot above / below the 5</td>
+						<td>octave up / down (stack for two: <code>5''</code>, <code>5,,</code>)</td>
+					</tr>
+					<tr>
+						<td><code>3/</code> / <code>3//</code></td>
+						<td>tick(s) under the 3</td>
+						<td>eighth / sixteenth note</td>
+					</tr>
+					<tr>
+						<td><code>3.</code></td>
+						<td>3·</td>
+						<td>dotted, half as long again</td>
+					</tr>
+					<tr>
+						<td><code>-</code></td>
+						<td>-</td>
+						<td>hold the previous note one more beat; repeat for longer</td>
+					</tr>
+					<tr>
+						<td><code>0</code></td>
+						<td>0</td>
+						<td>a beat of rest</td>
+					</tr>
+					<tr>
+						<td><code>~4</code></td>
+						<td>⁀4</td>
+						<td>tie, carrying the previous note into this beat, across a barline if need be</td>
+					</tr>
+					<tr>
+						<td><code>X</code></td>
+						<td>X</td>
+						<td>posted, held until the director cuts</td>
+					</tr>
+					<tr>
+						<td><code>|</code></td>
+						<td>|</td>
+						<td>barline</td>
+					</tr>
+					<tr>
+						<td><code>_</code></td>
+						<td>(blank)</td>
+						<td>in the lyric line, a beat with no new syllable</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+</article>
 </div>
+
+<style>
+	.glossary {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.9375rem;
+	}
+
+	.glossary :global(th) {
+		text-align: left;
+		font-weight: 400;
+		color: var(--ink-muted);
+		padding: 0 1rem 0.5rem 0;
+		border-bottom: 1px solid var(--paper-3);
+	}
+
+	.glossary :global(td) {
+		padding: 0.5rem 1rem 0.5rem 0;
+		border-bottom: 1px solid var(--paper-2);
+		vertical-align: top;
+	}
+
+	.glossary :global(tr:last-child td) {
+		border-bottom: none;
+	}
+</style>

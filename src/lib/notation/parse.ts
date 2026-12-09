@@ -232,7 +232,7 @@ export function parse(body: string): ParsedTag {
 			for (const beat of [...v.pickup, ...v.measures.flat()]) {
 				if (beat.kind === 'invalid' && beat.raw !== undefined) {
 					warnings.push({
-						message: `"${beat.raw}" isn't a token I know — ${diagnoseToken(beat.raw)}`,
+						message: `Can't read "${beat.raw}": ${diagnoseToken(beat.raw)}.`,
 						staffIndex,
 						line: v.lineNo,
 						col: beat.col,

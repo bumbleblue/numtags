@@ -55,61 +55,57 @@
 
 <svelte:window ononline={() => (online = true)} onoffline={() => (online = false)} />
 
-<div class="max-w-4xl mx-auto space-y-4">
+<div class="max-w-4xl space-y-4">
 	<header class="space-y-1">
 		<h1 class="text-2xl sm:text-3xl font-bold text-ink-bright">Recent changes</h1>
 		<p class="text-ink-muted">
-			Every edit to the public catalog, newest first. Anyone can improve any tag — and any
-			change can be reverted from the tag's history.
+			Every edit to the public catalog, newest first. Anyone can edit any tag, and anyone can undo
+			an edit from the tag's history.
 		</p>
 	</header>
 
 	{#if !configured}
-		<div class="card-bg border rounded p-6 text-center space-y-2">
-			<p class="text-ink">The recent-changes feed needs the catalog service (not configured).</p>
-			<a href="/" class="btn-primary inline-block">Back to Library</a>
-		</div>
+		<p class="py-6 text-ink-muted">
+			The feed needs the catalog service, which isn't set up on this server.
+		</p>
 	{:else if loading}
-		<div class="flex flex-col items-center justify-center py-12 gap-3">
-			<div class="animate-spin rounded-full h-8 w-8 border-b-2 border-accent"></div>
-			<p class="text-sm text-ink-muted">Loading changes…</p>
-		</div>
+		<p class="py-6 text-sm text-ink-muted">Loading changes…</p>
 	{:else if loadError}
-		<div class="card-bg border rounded p-6 text-center space-y-3">
-			<p class="text-ink">Couldn't load the feed — {loadError}</p>
+		<div class="py-6 space-y-3">
+			<p class="text-ink">Couldn't load the feed ({loadError}).</p>
 			{#if !online}
-				<p class="text-sm text-ink-muted">You're offline — the feed needs a connection.</p>
+				<p class="text-sm text-ink-muted">You're offline, and the feed needs a connection.</p>
 			{/if}
-			<button class="btn-primary" onclick={load}>Retry</button>
+			<button class="btn-primary min-h-[44px]" onclick={load}>Retry</button>
 		</div>
 	{:else if changes.length === 0}
-		<div class="card-bg border rounded p-6 text-center space-y-2">
-			<p class="text-ink">No changes yet.</p>
-			<p class="text-sm text-ink-muted">
-				Import or write a tag and publish it — it'll show up here.
-			</p>
-			<a href="/import" class="btn-primary inline-block">Start an import</a>
+		<div class="py-6 space-y-3">
+			<p class="text-ink">No changes yet. Publish a tag and it shows up here.</p>
+			<a href="/import" class="btn-primary min-h-[44px] inline-flex items-center">
+				Import or write a tag
+			</a>
 		</div>
 	{:else}
-		<ol class="space-y-2">
+		<!-- A log, not a stack of cards: rows on thin rules. -->
+		<ol class="border-y border-paper-2 divide-y divide-paper-2">
 			{#each changes as c (c.sha)}
-				<li class="card-bg border rounded p-3 sm:p-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-					<span class="font-medium text-ink min-w-0 max-w-full truncate">{c.editor}</span>
-					<span class="text-sm text-ink-muted">{when(c.date)}</span>
+				<li class="py-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
 					{#if c.tag_id !== null}
-						<span class="text-sm">
-							<a href="/tag/id/{c.tag_id}" class="underline underline-offset-2 hover:text-ink-bright">
-								{titleFor(c)}
-							</a>
-							<span class="text-ink-muted">·</span>
-							<a
-								href="/tag/id/{c.tag_id}/history"
-								class="text-ink-muted underline underline-offset-2 hover:text-ink"
-							>
-								history
-							</a>
-						</span>
+						<span class="id-chip text-xs">#{c.tag_id}</span>
+						<a
+							href="/tag/id/{c.tag_id}"
+							class="min-w-0 text-ink-bright underline-offset-2 hover:underline"
+						>
+							{titleFor(c)}
+						</a>
 					{/if}
+					<span class="text-sm text-ink-muted">
+						{c.editor}, {when(c.date)}{#if c.tag_id !== null}
+							· <a
+								href="/tag/id/{c.tag_id}/history"
+								class="underline underline-offset-2 hover:text-ink">history</a
+							>{/if}
+					</span>
 					<span class="w-full text-sm text-ink-muted font-mono truncate">{c.message}</span>
 				</li>
 			{/each}

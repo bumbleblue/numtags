@@ -70,11 +70,11 @@ export function parseMusicXMLWithWarnings(data: string | Uint8Array): {
 		keyName = mode === 'minor' ? MINOR_KEY_BY_FIFTHS[idx] + 'm' : MAJOR_KEY_BY_FIFTHS[idx];
 		tonicPitchClass = pcOfKeyName(keyName);
 	} else {
-		warnings.push('No key signature found — defaulting to C major; set the key in review.');
+		warnings.push('No key signature found, so assuming C major. Set the key in review.');
 	}
 	const timeSignature = ctx.time ?? { beats: 4, beatType: 4 };
 	if (!ctx.time) {
-		warnings.push('No time signature found — assuming 4/4.');
+		warnings.push('No time signature found, so assuming 4/4.');
 	}
 	const measureLenQ = timeSignature.beats * (4 / timeSignature.beatType);
 
@@ -102,7 +102,7 @@ function extractXmlText(data: string | Uint8Array, warnings: string[]): string {
 			const rootfile = containerDoc.getElementsByTagName('rootfile')[0];
 			const path = rootfile?.getAttribute('full-path');
 			if (path && files[path]) return strFromU8(files[path]);
-			warnings.push('MXL container.xml rootfile missing or unreadable — using first XML file.');
+			warnings.push('The .mxl file has no readable container.xml, so using its first XML file.');
 		}
 		const fallback = Object.keys(files).find(
 			(name) => !name.startsWith('META-INF/') && /\.(xml|musicxml)$/i.test(name)
@@ -326,7 +326,7 @@ function partStreams(part: RawPart, chordSplit: boolean, warnings: string[]): St
 				});
 				if (droppedChord) {
 					warnings.push(
-						`Chords in part "${part.name || '?'}" flattened to the top note — check in review.`
+						`Kept only the top note of chords in part "${part.name || '?'}"; check in review.`
 					);
 				}
 				return streamStats(measures, part.name);
@@ -351,7 +351,7 @@ function partStreams(part: RawPart, chordSplit: boolean, warnings: string[]): St
 				low.push(toNoteEvent(sorted[sorted.length - 1]));
 				if (sorted.length === 1 && !warnedUnison) {
 					warnings.push(
-						`Single notes in part "${part.name || '?'}" assigned to both voices (unison) — check in review.`
+						`Single notes in part "${part.name || '?'}" went to both voices (unison); check in review.`
 					);
 					warnedUnison = true;
 				}
@@ -397,7 +397,7 @@ function partStreams(part: RawPart, chordSplit: boolean, warnings: string[]): St
 	});
 	if (droppedChord) {
 		warnings.push(
-			`Chords in part "${part.name || '?'}" flattened to the top note — check in review.`
+			`Kept only the top note of chords in part "${part.name || '?'}"; check in review.`
 		);
 	}
 	return [streamStats(measures, part.name)];
@@ -409,7 +409,7 @@ const EPS_Q = 1e-6;
 function splitByStaff(part: RawPart, warnings: string[]): RawPart[] {
 	const staves = Array.from(new Set(part.measures.flat().map((e) => e.staff))).sort();
 	if (staves.length < 2) return [part];
-	warnings.push(`Part "${part.name || '?'}" has ${staves.length} staves — each treated as its own part.`);
+	warnings.push(`Part "${part.name || '?'}" has ${staves.length} staves; each is read as its own part.`);
 	return staves.map((staff) => ({
 		name: `${part.name} (staff ${staff})`,
 		measures: part.measures.map((evs) => evs.filter((e) => e.staff === staff))
@@ -481,7 +481,7 @@ function twoVoiceStreams(part: RawPart, warnings: string[]): Stream[] {
 			const top = sorted[0].ev;
 			const bottom = sorted[sorted.length - 1].ev;
 			if (sorted.length === 1 && !warnedUnison) {
-				warnings.push(`Single notes in part "${part.name || '?'}" assigned to both voices (unison) — check in review.`);
+				warnings.push(`Single notes in part "${part.name || '?'}" went to both voices (unison); check in review.`);
 				warnedUnison = true;
 			}
 			const withLyric = sounding.find((x) => x.start >= t0 - EPS_Q && x.ev.lyric)?.ev;
@@ -521,7 +521,7 @@ function assignVoices(rawParts: RawPart[], measureLenQ: number, warnings: string
 		let chosen = partsWithNotes;
 		if (partsWithNotes.length > 4) {
 			warnings.push(
-				`Found ${partsWithNotes.length} parts with notes — using the 4 busiest; check in review.`
+				`Found ${partsWithNotes.length} parts with notes. Using the 4 busiest; check in review.`
 			);
 			chosen = [...partsWithNotes]
 				.map((p) => ({ p, n: p.measures.flat().filter((e) => !e.rest).length }))
@@ -533,7 +533,7 @@ function assignVoices(rawParts: RawPart[], measureLenQ: number, warnings: string
 			const s = partStreams(p, false, warnings);
 			if (s.length > 1) {
 				warnings.push(
-					`Part "${p.name || '?'}" has multiple voices — using the busiest; check in review.`
+					`Part "${p.name || '?'}" has several voices. Using the busiest; check in review.`
 				);
 				s.sort((a, b) => b.noteCount - a.noteCount);
 			}
@@ -572,7 +572,7 @@ function assignVoices(rawParts: RawPart[], measureLenQ: number, warnings: string
 	} else {
 		// 1 or 3 parts: best-effort, top-to-bottom by pitch
 		warnings.push(
-			`Expected 4 parts (or 2 staves × 2 voices) but found ${partsWithNotes.length} — best-effort voice assignment; fix in review.`
+			`Expected 4 parts (or 2 staves × 2 voices) but found ${partsWithNotes.length}. The voices are a best guess; fix them in review.`
 		);
 		const streams = partsWithNotes
 			.flatMap((p) => partStreams(p, true, warnings))
@@ -593,7 +593,7 @@ function assignVoices(rawParts: RawPart[], measureLenQ: number, warnings: string
 			measures.push([{ kind: 'rest', durationBeats: measureLenQ }]);
 		}
 		if (!stream) {
-			warnings.push(`No source found for the ${role} voice — filled with rests.`);
+			warnings.push(`Nothing found for the ${role} voice, so it's all rests.`);
 		}
 		return { role, measures };
 	});

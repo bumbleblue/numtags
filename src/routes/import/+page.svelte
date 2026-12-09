@@ -31,9 +31,9 @@
 	const omrAvailable = $derived(Boolean(serviceUrl) && online);
 	const omrUnavailableReason = $derived(
 		!serviceUrl
-			? 'needs the conversion service (not configured)'
+			? "Needs the conversion service, which isn't set up on this server"
 			: !online
-				? 'needs a connection — you appear to be offline'
+				? "Needs a connection, and you're offline"
 				: '',
 	);
 
@@ -113,7 +113,7 @@
 		try {
 			const bytes = new Uint8Array(await file.arrayBuffer());
 			const kind = sniffFile(bytes);
-			if (kind === 'midi') throw new Error('That looks like a MIDI file — use the MIDI option.');
+			if (kind === 'midi') throw new Error('That looks like a MIDI file. Try the MIDI option.');
 			if (kind !== 'musicxml' && kind !== 'mxl') {
 				throw new Error("That's not a MusicXML file.");
 			}
@@ -122,7 +122,7 @@
 		} catch (e) {
 			importError = {
 				path: 'musicxml',
-				message: `${message(e)} Accepted: .xml, .musicxml, .mxl (e.g. a MuseScore export).`,
+				message: `${message(e)} This option takes .xml, .musicxml or .mxl files, such as a MuseScore export.`,
 				offerManual: true,
 			};
 		} finally {
@@ -146,7 +146,7 @@
 		} catch (e) {
 			importError = {
 				path: 'midi',
-				message: `${message(e)} Accepted: .mid, .midi.`,
+				message: `${message(e)} This option takes .mid and .midi files.`,
 				offerManual: true,
 			};
 		} finally {
@@ -191,7 +191,7 @@
 				} catch {
 					/* non-JSON error body */
 				}
-				throw new Error(detail || `The conversion service answered ${res.status}.`);
+				throw new Error(detail || `The conversion service returned an error (${res.status}).`);
 			}
 			const confidenceHeader = Number.parseFloat(res.headers.get('X-Confidence') ?? '');
 			const confidence = Number.isNaN(confidenceHeader) ? undefined : confidenceHeader;
@@ -208,7 +208,7 @@
 			omrState = 'error';
 			omrError =
 				e instanceof DOMException && e.name === 'AbortError'
-					? 'The conversion service took too long (it may be warming up).'
+					? 'The conversion service took too long. It may still be starting up, so try again in a minute.'
 					: message(e);
 		} finally {
 			clearTimeout(timer);
@@ -238,7 +238,7 @@
 		} catch (e) {
 			importError = {
 				path: 'tagfile',
-				message: `${message(e)} Accepted: a numtags .md file (YAML frontmatter + notation).`,
+				message: `${message(e)} This option takes a numtags .md file: YAML front matter, then the notation.`,
 				offerManual: true,
 			};
 		} finally {
@@ -253,12 +253,11 @@
 
 <svelte:window ononline={() => (online = true)} onoffline={() => (online = false)} />
 
-<div class="max-w-2xl mx-auto space-y-6">
+<div class="max-w-2xl space-y-6">
 	<header>
 		<h1 class="text-2xl sm:text-3xl font-bold text-ink-bright">Add a tag</h1>
-		<p class="text-ink mt-1">
-			Every path lands in <span class="text-accent">review</span> first — nothing is saved until you
-			say so.
+		<p class="text-ink-muted mt-1">
+			Every option opens in review first. Nothing is saved until you say so.
 		</p>
 	</header>
 
@@ -267,7 +266,7 @@
 		<h2 class="font-semibold text-ink-bright">Coming from barbershoptags.com?</h2>
 		{#if serviceUrl}
 			<p class="text-sm text-ink-muted">
-				Paste a tag URL or id to prefill title, arranger, key and lyrics.
+				Paste a tag's link or number to fill in its title, arranger, key and lyrics.
 			</p>
 			<div class="flex gap-2">
 				<input
@@ -287,16 +286,16 @@
 			</div>
 			{#if bbsStatus === 'ok' && autofill}
 				<p class="text-sm text-success">
-					Autofilled: “{autofill.title}”{autofill.arranger ? ` — arr. ${autofill.arranger}` : ''}.
-					It will prefill whichever path you pick below.
+					Found “{autofill.title}”{autofill.arranger ? `, arr. ${autofill.arranger}` : ''}. Its
+					details carry over to whichever option you pick below.
 				</p>
 			{:else if bbsStatus === 'fail'}
-				<p class="text-sm text-ink-muted">Couldn't autofill — you can type the details in review.</p>
+				<p class="text-sm text-ink-muted">Couldn't fetch that tag. You can type the details in review.</p>
 			{/if}
 		{:else}
 			<p class="text-sm text-ink-muted">
-				Autofill needs the conversion service (not configured) — you can type the details in
-				review.
+				Autofill needs the conversion service, which isn't set up on this server. You can type the
+				details in review.
 			</p>
 		{/if}
 	</section>
@@ -319,17 +318,17 @@
 	<!-- tiered entry, cheapest-and-best first (§6.1) -->
 	<section class="space-y-3">
 		<button
-			class="w-full text-left card-bg border rounded p-4 min-h-[44px] hover:border-accent transition-colors"
+			class="w-full text-left card-bg border rounded p-4 min-h-[44px] hover:border-ink-muted transition-colors"
 			onclick={writeItYourself}
 		>
 			<span class="block font-semibold text-ink-bright">Write it yourself</span>
 			<span class="block text-sm text-ink-muted mt-0.5">
-				Type the notation directly — fully offline, what you type is what's stored.
+				Type the notation in. Works offline, and what you type is exactly what's saved.
 			</span>
 		</button>
 
 		<button
-			class="w-full text-left card-bg border rounded p-4 min-h-[44px] hover:border-accent transition-colors disabled:opacity-60"
+			class="w-full text-left card-bg border rounded p-4 min-h-[44px] hover:border-ink-muted transition-colors disabled:opacity-60"
 			onclick={() => musicxmlInput?.click()}
 			disabled={busy !== null}
 		>
@@ -338,12 +337,12 @@
 				{#if busy === 'musicxml'}<span class="text-ink-muted font-normal"> · reading…</span>{/if}
 			</span>
 			<span class="block text-sm text-ink-muted mt-0.5">
-				.xml · .musicxml · .mxl — e.g. a MuseScore export. Perfect pitch, spelling and lyrics.
+				.xml, .musicxml or .mxl, such as a MuseScore export. Notes, spelling and lyrics come through intact.
 			</span>
 		</button>
 
 		<button
-			class="w-full text-left card-bg border rounded p-4 min-h-[44px] hover:border-accent transition-colors disabled:opacity-60"
+			class="w-full text-left card-bg border rounded p-4 min-h-[44px] hover:border-ink-muted transition-colors disabled:opacity-60"
 			onclick={() => midiInput?.click()}
 			disabled={busy !== null}
 		>
@@ -352,7 +351,7 @@
 				{#if busy === 'midi'}<span class="text-ink-muted font-normal"> · reading…</span>{/if}
 			</span>
 			<span class="block text-sm text-ink-muted mt-0.5">
-				.mid · .midi — reliable pitch and rhythm; you may need to set the key in review.
+				.mid or .midi. Pitch and rhythm come through, but MIDI often leaves out the key, so you may need to set it.
 			</span>
 		</button>
 
@@ -368,10 +367,9 @@
 				<span class="block font-semibold text-ink-bright">Image (photo / GIF / PDF)</span>
 				<span class="block text-sm text-ink-muted mt-0.5">
 					{#if omrAvailable}
-						Snap a photo or upload sheet music — best-effort conversion, always check the result.
+						A photo, scan or PDF of sheet music. Reading music from images is hit and miss, so check the result.
 					{:else}
-						Unavailable: {omrUnavailableReason}. MusicXML, MIDI and writing it yourself still
-						work.
+						{omrUnavailableReason}. The other options still work.
 					{/if}
 				</span>
 			</button>
@@ -397,7 +395,7 @@
 		</div>
 
 		<button
-			class="w-full text-left card-bg border rounded p-4 min-h-[44px] hover:border-accent transition-colors disabled:opacity-60"
+			class="w-full text-left card-bg border rounded p-4 min-h-[44px] hover:border-ink-muted transition-colors disabled:opacity-60"
 			onclick={() => tagfileInput?.click()}
 			disabled={busy !== null}
 		>
@@ -406,7 +404,7 @@
 				{#if busy === 'tagfile'}<span class="text-ink-muted font-normal"> · reading…</span>{/if}
 			</span>
 			<span class="block text-sm text-ink-muted mt-0.5">
-				A .md tag file (YAML frontmatter + notation) — for power users and round-trips.
+				A .md file with YAML front matter and the notation, the format the catalog stores.
 			</span>
 		</button>
 	</section>

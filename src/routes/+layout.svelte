@@ -64,7 +64,7 @@
 </script>
 
 <svelte:head>
-	<title>numtags - Barbershop Tags</title>
+	<title>numtags</title>
 </svelte:head>
 
 <div class="min-h-screen bg-paper-0 flex flex-col">
@@ -112,22 +112,24 @@
 
 	<!-- Footer -->
 	<footer class="border-t border-paper-2 mt-auto">
-		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-			<div class="text-center text-ink-muted text-sm">
-				<p>numtags - Learn and share barbershop tags</p>
-				<div class="mt-4 flex flex-col sm:flex-row justify-center items-center gap-4">
-					<a
-						href="https://github.com/bumbleblue/numtags"
-						class="underline underline-offset-2 hover:text-ink"
-					>
-						Open Source on GitHub
-					</a>
-					<span class="text-accent-recessed">·</span>
-					<a href="/impressum" class="underline underline-offset-2 hover:text-ink">
-						Impressum
-					</a>
-				</div>
-			</div>
+		<!-- Attribution, licences, legal: the footer is for facts, not a tagline. -->
+		<div
+			class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-muted"
+		>
+			<p>
+				Tags from
+				<a href="https://www.barbershoptags.com" class="underline underline-offset-2 hover:text-ink"
+					>barbershoptags.com</a
+				>, CC0
+			</p>
+			<p>
+				Code
+				<a
+					href="https://github.com/bumbleblue/numtags"
+					class="underline underline-offset-2 hover:text-ink">on GitHub</a
+				>, MIT
+			</p>
+			<a href="/impressum" class="underline underline-offset-2 hover:text-ink sm:ml-auto">Impressum</a>
 		</div>
 	</footer>
 </div>
